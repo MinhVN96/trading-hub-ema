@@ -29,7 +29,7 @@ Ba vướng mắc quyết định kiến trúc:
 | Mức tự động | Hệ thống **tự đặt lệnh, tự quản lý lệnh, tự ghi lịch sử** trên tài khoản demo, không cần bạn bấm duyệt. Chạy demo bao lâu và khi nào sang live **do bạn quyết định** |
 | Tài khoản demo (26/11/2026) | Dùng **tài khoản broker thật** (đăng ký thật ở IC Markets), bên trong tạo **tài khoản MT5 con loại demo**. Sau này tài khoản MT5 live được tạo dưới cùng tài khoản broker đó |
 | Quyền AI (cập nhật 26/11/2026) | **Tạm thời không dùng AI**, để không tốn phí Claude API. Bot vào lệnh đúng theo chỉ báo, qua bộ lọc cứng và bộ quản lý rủi ro. Nhật ký và báo cáo do code tạo từ dữ liệu. Module AI vẫn được thiết kế sẵn dưới dạng bật/tắt; GĐ 8 làm khi có kinh phí, lúc đó bắt đầu bằng chế độ bóng |
-| Sản phẩm | Crypto CFD, Forex, Vàng/kim loại (không làm chỉ số) |
+| Sản phẩm (cập nhật 28/11/2026) | **Chỉ Crypto CFD**: BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD. Không làm Forex, Vàng/kim loại, chỉ số. Thuật ngữ và thông số từng cặp: [thuat-ngu-cfd.md](thuat-ngu-cfd.md) |
 | Truy cập (25/11/2026) | Bảo vệ bằng **đăng nhập + 2FA và phân quyền**, không chỉ dựa vào mạng riêng: ai đăng nhập thì chỉ thấy tài khoản broker và tài khoản MT5 của chính mình. Nhờ vậy web đưa ra Internet công khai được. Khi chỉ có bạn dùng thì vẫn có thể chỉ mở qua Tailscale cho tiết kiệm và an toàn hơn (mục 2.5.2) |
 | Mô hình tài khoản (26/11/2026) | Ba tầng: **tài khoản hệ thống** (đăng nhập web) → **tài khoản broker** (hồ sơ khách hàng ở IC Markets, Exness…) → **tài khoản MT5 con** (nơi đặt lệnh thật). Một tài khoản hệ thống được liên kết nhiều broker; mỗi broker là một khu tách biệt (terminal, worker, dữ liệu, cấu hình, dừng khẩn riêng). Hệ thống không lưu mật khẩu khu vực khách hàng của broker. Chi tiết: [security.md](security.md) mục 2 |
 | Đánh giá AI (25/11/2026) | Khi bật AI: không cần người duyệt từng quyết định; hệ thống ghi lại để truy vết và tự chấm theo kết quả thật |
@@ -38,7 +38,7 @@ Ba vướng mắc quyết định kiến trúc:
 | Máy chạy (26/11/2026, tạm thời) | **PC hiện tại làm máy chủ, chạy 24/7** cho phát triển và demo, vì chưa có kinh phí thuê VPS. Xem lại trước khi chạy live |
 | Hướng sản phẩm (25/11/2026) | **Hiện tại chỉ một người dùng (bạn).** Kiến trúc được thiết kế sẵn để sau này mở rộng thành nền tảng nhiều người dùng: nhiều chỉ báo Pine chuyển sang Python thành các *chiến lược*, mỗi người dùng chọn chiến lược cho tài khoản MT5 và symbol của mình. Trading Hub 3 là chiến lược đầu tiên. Kiến trúc: mục 2.9. Việc mở cho người khác (GĐ 11) chưa nằm trong kế hoạch, chỉ làm khi bạn quyết định |
 
-**Về giờ giao dịch:** Forex và Vàng nghỉ từ cuối thứ Sáu tới đầu thứ Hai (giờ server) và có khoảng trống giá khi mở lại. Crypto CFD gần như chạy 24/7, nhưng **đây là CFD của broker chứ không phải sàn crypto**: broker có thể có khung bảo trì ngắn và spread giãn cuối tuần. Vì vậy bot **không ghi cứng lịch**: nó đọc phiên giao dịch của từng symbol từ MT5 (`symbol_info`) và việc đầu tiên ở Giai đoạn 3 là in ra lịch thật của từng symbol để bạn xem.
+**Về giờ giao dịch:** Crypto CFD gần như chạy 24/7, nhưng **đây là CFD của broker chứ không phải sàn crypto**: broker có thể có khung bảo trì ngắn, và spread giãn rộng cuối tuần (đo thứ Bảy 28/11/2026: DOTUSD spread ~7,7% giá, LNKUSD ~1,1%, xem [thuat-ngu-cfd.md](thuat-ngu-cfd.md)). Không có giờ nghỉ chung như Forex, nên mọi việc bảo trì máy phải làm khi bot đang chạy. Vì vậy bot **không ghi cứng lịch**: nó đọc phiên giao dịch của từng symbol từ MT5 (`symbol_info`) và việc đầu tiên ở Giai đoạn 3 là in ra lịch thật của từng symbol để bạn xem.
 
 ---
 
@@ -138,7 +138,7 @@ Còn một lợi ích bảo mật: mật khẩu MT5 **không rút được tiề
 ```
 ① Đóng nến 15m
 ② trader-core tải nến từ terminal MT5 của tài khoản con
-③ Chiến lược tính ra tín hiệu: XAUUSD BUY LIMIT 2381.40, SL 2374.90, TP 2394.40
+③ Chiến lược tính ra tín hiệu: BTCUSD BUY LIMIT 59000.00, SL 58400.00, TP 60200.00
 ④ Bộ lọc cứng: né tin, spread trần, phiên giao dịch (AI tạm thời tắt; khi bật thì AI xét ở bước này)
 ⑤ Bộ quản lý rủi ro tính khối lượng theo số dư của đúng tài khoản con đó, kiểm giới hạn
 ⑥ Ghi "ý định lệnh" vào DB (phòng sập giữa chừng)
@@ -201,7 +201,7 @@ Lưu ý: dịch vụ VPS có sẵn trong MT5 (MQL5 Virtual Hosting) **không dù
 |---|---|
 | BIOS: bật "Restore on AC power loss" (tự bật máy khi có điện lại) | Mất điện xong máy tự chạy lại, không cần người bấm |
 | Windows: tắt chế độ ngủ / ngủ đông; tự đăng nhập user chạy bot | Máy ngủ thì terminal MT5 mất kết nối |
-| Windows Update: đặt giờ hoạt động, chỉ cho khởi động lại vào cuối tuần (Forex/Vàng nghỉ) | Tránh máy tự khởi động lại giữa phiên |
+| Windows Update: đặt giờ hoạt động, chỉ cho khởi động lại vào khung giờ bạn chọn và có mặt | Crypto chạy cả cuối tuần nên không có giờ thị trường nghỉ; khởi động lại lúc có người theo dõi |
 | Bot, terminal MT5 chạy dạng service tự khởi động (NSSM) | Khởi động lại máy là bot tự chạy |
 | Heartbeat ngoài (Healthchecks.io, miễn phí) | Máy chết hay mất mạng thì Telegram/email báo bạn |
 | Nên có bộ lưu điện (UPS) | Mất điện ngắn không làm tắt máy |
@@ -286,7 +286,7 @@ Prompt caching (lưu đệm phần bộ luật cố định) còn giảm đượ
 | Lịch kinh tế | 0 USD: dùng lịch có sẵn trong MT5 (xem bên dưới) |
 
 **Lịch kinh tế: dùng để làm gì, có cần không, vì sao không tốn tiền.**
-- *Dùng để làm gì:* những tin lớn như CPI, bảng lương phi nông nghiệp (NFP), quyết định lãi suất FED/ECB làm Forex và Vàng giật mạnh trong vài phút. Spread giãn rộng, lệnh khớp lệch giá, SL dễ bị quét. Bộ lọc "né tin" không cho vào lệnh trong khoảng X phút trước/sau tin đỏ của đồng tiền trong cặp. Crypto CFD gần như không bị ảnh hưởng.
+- *Dùng để làm gì:* những tin lớn của Mỹ như CPI, bảng lương phi nông nghiệp (NFP), quyết định lãi suất FED cũng làm BTC và altcoin giật mạnh trong vài phút. Spread giãn rộng, lệnh khớp lệch giá, SL dễ bị quét. Bộ lọc "né tin" không cho vào lệnh trong khoảng X phút trước/sau tin đỏ của USD. Với crypto, mức ảnh hưởng nhỏ hơn Forex nên càng phải để số liệu quyết.
 - *Có cần không:* không bắt buộc để hệ thống chạy. Đây là một bộ lọc rủi ro, và bộ lọc spread trần cũng đã che được một phần. Cách quyết định: ở GĐ 5 chạy backtest **có và không có** bộ lọc né tin, rồi giữ hay bỏ theo số liệu.
 - *Vì sao không tốn tiền:* con số 0–50 USD trước đây là giá các API thương mại bán dữ liệu lịch tin. Không cần đến chúng, vì MT5 có sẵn lịch kinh tế của MetaQuotes: miễn phí, có mức độ quan trọng của từng tin, có lịch sử để backtest, và dùng cùng giờ server với nến. Thư viện Python không đọc được lịch này, nên cần một service MQL5 nhỏ chạy trong terminal để xuất ra file (mục 2.3). Các nguồn miễn phí khác như ForexFactory không có API chính thức, nên không dùng.
 
@@ -314,7 +314,7 @@ Lý do ban đầu phải thuê VPS từ GĐ 9 là PC nhà có thể tắt máy h
 | 1. PC hiện tại chạy 24/7 | 0 USD + tiền điện ~150–200 nghìn đồng/tháng (máy ~80 W) | GĐ 9 demo | Cấu hình: BIOS tự bật lại khi có điện; Windows Update chỉ cài theo khung giờ cuối tuần; bot chạy dạng service tự khởi động; heartbeat báo khi máy chết. Nên có thêm bộ lưu điện (UPS) mua một lần |
 | 2. Mini PC riêng (Intel N100, 16 GB RAM) | Mua một lần ~3–4 triệu đồng; điện ~10–15 W, ~30 nghìn đồng/tháng | GĐ 9 demo, chạy lâu dài | Không chiếm PC làm việc. Hoà vốn so với VPS 30 USD/tháng sau khoảng 5 tháng. Vẫn phụ thuộc điện và mạng ở nhà |
 | 3. VPS Windows giá rẻ (ví dụ Contabo Cloud VPS 4: 4 vCPU, 8 GB, đã gồm Windows) | ~15–16 USD/tháng | GĐ 10 live | Giá tốt nhất cho 8 GB. CPU có thể bị chia sẻ, nhưng bot dùng ít CPU nên ổn. Gói 4 GB rẻ hơn (~10–12 USD) cũng đủ cho 1 tài khoản nếu giảm số nến hiển thị và đóng chart thừa trong MT5 |
-| 4. VPS miễn phí từ IC Markets | 0 USD | GĐ 10 live, khi đủ điều kiện | Điều kiện: giao dịch Forex + kim loại từ **15 lot/tháng**, không đạt thì có thể bị cắt. Với tài khoản live nhỏ thì khó đạt. IC Markets còn có chương trình **dùng thử ForexVPS 3 tháng miễn phí**: dùng được cho 3 tháng live đầu tiên |
+| 4. VPS miễn phí từ IC Markets | 0 USD | GĐ 10 live, khi đủ điều kiện | Điều kiện: giao dịch Forex + kim loại từ **15 lot/tháng**, không đạt thì có thể bị cắt. Chỉ giao dịch crypto thì **không đạt được** điều kiện này. IC Markets còn có chương trình **dùng thử ForexVPS 3 tháng miễn phí**: dùng được cho 3 tháng live đầu tiên |
 | 5. Azure | ~80 USD, hoặc ~0 nếu có tín dụng | Chỉ khi có tín dụng Azure | Máy ảo miễn phí của Azure (B1s, 1 GB RAM) quá nhỏ cho Windows + MT5, không dùng được. Tín dụng dùng thử 200 USD trong 30 ngày đủ để thử cài đặt |
 
 Không dùng: Linux + Wine (đã loại ở phương án hạ tầng); VPS của MetaQuotes (không chạy Python).
@@ -403,7 +403,7 @@ Mọi bảng gắn với một tài khoản MT5 đều có cột `account_id`, v
 | Người dùng & truy cập | `users` | email, mật khẩu đã băm, khoá 2FA (mã hoá), vai trò (`admin`/`user`), trạng thái |
 | | `sessions` | phiên đăng nhập: hạn, IP, thiết bị, đã thu hồi chưa |
 | | `brokers` | danh mục broker (admin quản lý): tên, danh sách tên server MT5, tên công ty MT5 trả về, ghi chú múi giờ server |
-| | `broker_symbols` | đổi tên symbol theo broker: tên chuẩn trong hệ thống ↔ tên ở broker (ví dụ `XAUUSD` ↔ `XAUUSDm`) |
+| | `broker_symbols` | đổi tên symbol theo broker: tên chuẩn trong hệ thống ↔ tên ở broker (ví dụ `BTCUSD` ↔ một tên có hậu tố ở broker khác) |
 | | `broker_accounts` | tài khoản broker (tầng 2): thuộc người dùng nào, broker nào, tên gợi nhớ, mã khách hàng ở broker (chỉ để nhận diện), giới hạn rủi ro chung (tuỳ chọn). Không có cột mật khẩu |
 | | `mt5_accounts` | tài khoản MT5 con (tầng 3): thuộc tài khoản broker nào, số tài khoản + server (duy nhất toàn hệ thống), demo/thật, loại tài khoản, đơn vị tiền, đòn bẩy, loại mật khẩu (chính/chỉ xem), mật khẩu (mã hoá), bật/tắt, đã bật live chưa |
 | | `account_members` | quyền được chia trên từng tài khoản MT5 con (`trader`/`viewer`); chủ tài khoản broker tự động là `owner` của mọi tài khoản con |
@@ -448,7 +448,7 @@ Phần còn lại (dữ liệu, AI, rủi ro, đặt lệnh, báo cáo, web, Tel
 
 **Chạy thế nào khi có nhiều người dùng:**
 - Tín hiệu được tính **một lần** cho mỗi bộ (phiên bản chiến lược, broker, symbol, tham số), rồi dùng chung cho mọi tài khoản MT5 con chạy đúng bộ đó. AI cũng chỉ xét mỗi tín hiệu một lần. Tính theo từng broker vì nến của IC Markets và của Exness không giống hệt nhau.
-- Chiến lược luôn dùng tên symbol chuẩn (ví dụ `XAUUSD`); bảng `broker_symbols` đổi sang tên thật của từng broker. Thông số hợp đồng (cỡ lot, số chữ số, phí) đọc từ MT5 của từng tài khoản, vì mỗi broker và mỗi loại tài khoản khác nhau. Thời gian lưu theo UTC, vì giờ server mỗi broker khác nhau.
+- Chiến lược luôn dùng tên symbol chuẩn (ví dụ `BTCUSD`); bảng `broker_symbols` đổi sang tên thật của từng broker. Thông số hợp đồng (cỡ lot, số chữ số, phí) đọc từ MT5 của từng tài khoản, vì mỗi broker và mỗi loại tài khoản khác nhau. Thời gian lưu theo UTC, vì giờ server mỗi broker khác nhau.
 - Rủi ro và khối lượng được tính **riêng cho từng tài khoản** (số dư, giới hạn lỗ, số lệnh mở của tài khoản đó).
 - Hai chiến lược cùng ra tín hiệu trên một symbol của một tài khoản: bộ quản lý rủi ro quyết định theo luật cấu hình (ví dụ chỉ một lệnh mỗi symbol, ưu tiên chiến lược nào). Luật cụ thể chốt ở GĐ 11.
 - Bộ luật AI gồm luật chung cho mọi chiến lược và luật riêng của từng chiến lược.
@@ -492,7 +492,7 @@ Luật nào kiểm được chính xác bằng code (ví dụ né tin dựa trê
 
 ```json
 { "quyet_dinh": "tu_choi", "luat_ap_dung": ["AI-NEWS-01"],
-  "bang_chung": "CPI Mỹ lúc 19:30, tín hiệu XAUUSD lúc 19:15",
+  "bang_chung": "CPI Mỹ lúc 19:30, tín hiệu BTCUSD lúc 19:15",
   "do_tin_cay": 0.8, "phien_ban_luat": "v3" }
 ```
 
@@ -568,7 +568,7 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] Số lệnh mở đồng thời tối đa (tổng, theo cặp); có cho hai cặp tương quan cao cùng lúc không
 - [ ] Thước đo thành công: drawdown tối đa, profit factor, tỉ lệ thắng
 - [ ] Broker, loại tài khoản, đòn bẩy, hedging hay netting
-- [ ] Danh sách symbol cụ thể; bật cả ba nhóm ngay hay crypto trước (đã có golden 7 cặp) rồi mở dần
+- [ ] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, 8 cặp BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD (cặp thứ 9 chờ xác nhận). Golden đã có 7 cặp, thiếu DOTUSD. Còn chốt: cặp nào bật trước, cặp nào loại vì spread quá rộng
 
 **Điều kiện xong:** `requirements.md` được duyệt; Python kết nối được MT5 demo và in ra số dư.
 - [ ] `requirements.md` được duyệt
@@ -587,9 +587,9 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] Lệnh limit chưa khớp thì huỷ khi nào
 - [ ] Quản lý sau khi khớp: dời SL hoà vốn, chốt từng phần, trailing, đóng cuối ngày/tuần
 - [ ] SL ngoài vùng OF hay ngoài Ex OF; đệm bao nhiêu
-- [ ] Né tin mạnh trước/sau bao nhiêu phút (Forex, Vàng)
+- [ ] Né tin mạnh của Mỹ (CPI, NFP, FED) trước/sau bao nhiêu phút, hay không né
 - [ ] Lệnh ngược trend 4H có trong phạm vi lần này không
-- [ ] Tham số riêng theo nhóm sản phẩm (leg swing, R:R tối thiểu)
+- [ ] Tham số riêng theo từng cặp crypto (leg swing, R:R tối thiểu, spread trần)
 
 **Điều kiện xong:** chọn 10 vị trí bất kỳ trên chart, đặc tả giải thích được vì sao có/không có lệnh.
 
@@ -611,7 +611,7 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] (C) Tải nến 15m và 4H lịch sử, lưu Parquet
 - [ ] (C) Kiểm chất lượng: nến thiếu, trùng, lệch múi giờ, khoảng trống cuối tuần
 - [ ] (C) Cập nhật nến theo thời gian thực, chỉ phát nến đã đóng
-- [ ] (C) `config/symbols.yaml`: pip, lot tối thiểu, bước lot, spread trần, phiên giao dịch
+- [ ] (C) `config/symbols.yaml`: point, lot tối thiểu, bước lot, spread trần, swap, phiên giao dịch
 - [ ] (C) Service MQL5 xuất lịch kinh tế có sẵn của MT5 (thời điểm theo giờ server, đồng tiền, mức quan trọng) ra file; Python nạp vào bảng `economic_events`; xuất cả lịch sử để backtest
 - [ ] (C) Unit test cho lớp dữ liệu
 
@@ -655,9 +655,9 @@ Phần dùng chung (swing, CHoCH/BOS, vùng OF) vào `strategy_kit/`; phần ri�
 - [ ] Nến chạm cả SL lẫn TP thì tính cái nào (đề xuất: SL)
 - [ ] Tách in-sample / out-of-sample
 - [ ] Ngưỡng tối thiểu để sang demo
-- [ ] Giữ hay bỏ bộ lọc né tin: so backtest có và không có bộ lọc (Forex, Vàng)
+- [ ] Giữ hay bỏ bộ lọc né tin: so backtest có và không có bộ lọc trên các cặp crypto
 
-**Điều kiện xong:** PP2 xanh (hai bộ backtest trùng danh sách lệnh, P&L lệch trong ngưỡng); có báo cáo hiệu quả cho từng nhóm sản phẩm.
+**Điều kiện xong:** PP2 xanh (hai bộ backtest trùng danh sách lệnh, P&L lệch trong ngưỡng); có báo cáo hiệu quả cho từng cặp crypto.
 
 ### GĐ 6 — Risk + Execution + PP3
 - [ ] (C) Risk manager: tính khối lượng, giới hạn lỗ ngày/tuần, số lệnh tối đa, tương quan, spread trần, né tin

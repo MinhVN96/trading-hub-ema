@@ -125,10 +125,10 @@ Danh sách lệnh được đăng ký với Telegram (`setMyCommands`) **theo t�
 
 ```
 [DEMO · IC chính · 5123]
-✅ KHỚP  XAUUSD  BUY 0.10 @ 2381.40
-SL 2374.90 · TP 2394.40 · R:R 2.0
+✅ KHỚP  BTCUSD  BUY 0.01 @ 59000.00
+SL 58400.00 · TP 60200.00 · R:R 2.0
 Tín hiệu: OF Entry 15m, trend 4H tăng
-AI: đồng ý (v3) · Rủi ro 0.5%
+AI: đồng ý (v3) · Rủi ro 0.6%
 Mở trên web ›
 ```
 

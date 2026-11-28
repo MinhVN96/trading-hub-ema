@@ -75,7 +75,7 @@ Ba tầng: **tài khoản hệ thống → tài khoản broker → tài khoản 
 
 **Danh mục broker** (bảng `brokers`, admin quản lý): tên broker, danh sách tên server MT5 của broker (ví dụ `ICMarketsSC-Demo`, `ICMarketsSC-MT5-2`, `Exness-MT5Trial…`, `Exness-MT5Real…`), bảng đổi tên symbol, ghi chú múi giờ server. Danh mục này dùng để:
 - kiểm tài khoản MT5 con có đúng thuộc broker cha không (server và tên công ty MT5 trả về phải khớp);
-- đổi tên symbol giữa các broker, vì cùng một sản phẩm mỗi broker đặt tên khác nhau, ví dụ `XAUUSD` ở IC Markets là `XAUUSDm` ở một số loại tài khoản Exness.
+- đổi tên symbol giữa các broker, vì cùng một sản phẩm mỗi broker đặt tên khác nhau, ví dụ `BTCUSD` ở IC Markets có thể mang thêm hậu tố ở broker hoặc loại tài khoản khác.
 
 ### 2.0 Nhiều broker trong một tài khoản hệ thống (chốt 26/11/2026)
 
@@ -226,7 +226,7 @@ Mỗi tiến trình chỉ được cấp đúng khoá nó cần: web-app có kho
 | Tường lửa | Chặn mọi kết nối vào; chỉ cho đi ra HTTPS và tới máy chủ broker |
 | Tài khoản dịch vụ | Bot chạy bằng một user Windows riêng, không có quyền admin |
 | Ổ đĩa | Bật BitLocker |
-| Cập nhật | Windows Update đặt khung giờ cuối tuần (khi Forex/Vàng nghỉ); thư viện Python cập nhật qua nhánh riêng, chạy đủ test rồi mới triển khai |
+| Cập nhật | Windows Update đặt khung giờ bạn có mặt theo dõi (crypto chạy cả cuối tuần, không có giờ thị trường nghỉ); thư viện Python cập nhật qua nhánh riêng, chạy đủ test rồi mới triển khai |
 
 ---
 
