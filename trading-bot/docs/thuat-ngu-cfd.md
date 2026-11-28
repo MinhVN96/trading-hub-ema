@@ -78,7 +78,7 @@ Bên Binance futures cũng có hai giá này: giá mua tốt nhất và giá bá
 | AVXUSD (Avalanche) | 0,0001 | 100 AVAX | 0,01 | 1.000 | 6,6355 | ~664 USD |
 | LNKUSD (Chainlink) | 0,001 | 100 LINK | 1 | 1.000 | 9,404 | ~940 USD |
 
-Với vốn 1.000 USD, lệnh nhỏ nhất của BTCUSD, AVXUSD và LNKUSD đã chiếm 60–94% giá trị tài khoản. Ký quỹ nhờ đòn bẩy vẫn đủ, nhưng **rủi ro theo USD ở lot nhỏ nhất** có thể vượt mức bạn cho phép (ví dụ C ở mục 7).
+Với vốn 1.000 USD, lệnh nhỏ nhất của BTCUSD, AVXUSD và LNKUSD đã chiếm 60–94% giá trị tài khoản. Ký quỹ nhờ đòn bẩy vẫn đủ, nhưng **rủi ro theo USD ở lot nhỏ nhất** có thể vượt mức bạn cho phép (ví dụ F ở mục 7).
 
 ### Vì sao lot nhỏ nhất mỗi cặp một khác
 
@@ -308,72 +308,180 @@ Hedging hợp với bot vì mỗi tín hiệu là một lệnh riêng có Entry/
 
 SL/TP gửi kèm lệnh và nằm trên máy chủ broker, nên bot tắt thì lệnh vẫn được bảo vệ.
 
-## 7. Ví dụ vào lệnh
+## 7. Ví dụ vào lệnh cho 6 cặp
 
-Giả định chung: vốn 1.000 USD, rủi ro 1% = **10 USD mỗi lệnh**, R:R = 2. Bot tính khối lượng bằng công thức:
+Giá, ký quỹ và lãi/lỗ dưới đây do MT5 tính trên tài khoản demo ngày 28/11/2026, bằng `order_calc_margin` và `order_calc_profit`. Entry/SL/TP là **giả định để minh hoạ**, không phải tín hiệu thật.
+
+Giả định chung:
+
+- **Vốn:** BTCUSD 1.000 USD, ETHUSD 500 USD (chốt 28/11/2026). Bốn cặp còn lại giả định 500 USD.
+- **Rủi ro 1% vốn mỗi lệnh**, chỉ để minh hoạ, vì mức rủi ro chưa chốt. Tài khoản 1.000 USD rủi ro 10 USD, tài khoản 500 USD rủi ro 5 USD.
+- **R:R = 2**: TP cách Entry gấp đôi SL.
+- **Swap** của lệnh Mua là −20%/năm, khoảng giá trị lệnh × 20% ÷ 360 mỗi ngày. Lệnh Bán không mất swap.
+
+Cách bot tính khối lượng:
 
 ```
-lot = số tiền rủi ro ÷ khoảng cách SL   (crypto contract size 1)
+lot = số tiền rủi ro ÷ khoảng cách từ Entry tới SL     (contract size 1)
+→ làm tròn XUỐNG theo bước lot
+→ nhỏ hơn lot nhỏ nhất thì bỏ lệnh
 ```
 
-Sau đó **làm tròn xuống** theo bước lot. Nếu kết quả nhỏ hơn lot nhỏ nhất thì bỏ lệnh hoặc dùng lot nhỏ nhất, tuỳ luật bạn chốt.
+Lệnh khớp và đóng ở giá nào (mục 2):
 
-### A. BTCUSD — Buy Limit
+| Lệnh | Khớp Entry khi | Dính SL khi | Chạm TP khi |
+|---|---|---|---|
+| Buy Limit | **Ask** giảm về Entry | **Bid** chạm SL | **Bid** chạm TP |
+| Sell Limit | **Bid** tăng lên Entry | **Ask** chạm SL | **Ask** chạm TP |
 
-| | |
-|---|---|
-| Tín hiệu | Buy Limit 59.000,00 · SL 58.400,00 · TP 60.200,00 |
-| Khoảng cách SL / TP | 600 USD / 1.200 USD (R:R 2) |
-| Lot tính ra | 10 ÷ 600 = 0,0166 → làm tròn xuống **0,01 BTC** |
-| Rủi ro thật | 600 × 0,01 = **6,00 USD** (0,6% vốn) |
-| Lãi nếu chạm TP | 1.200 × 0,01 = **12,00 USD** |
-| Spread | 5 USD × 0,01 = 0,05 USD |
-| Swap nếu giữ qua 1 ngày | 590 USD × 20% ÷ 360 ≈ **0,33 USD/ngày** |
-| Giá trị lệnh | ~590 USD |
+Lãi/lỗ trong các bảng là số tiền thật khi lệnh đóng đúng ở SL hoặc TP. **Spread đã nằm sẵn trong đó**: biểu đồ vẽ theo Bid, nên với lệnh Mua thì Bid trên biểu đồ phải đi xa hơn một khoảng bằng spread mới chạm TP. Dòng "Spread" cho biết bao nhiêu tiền trong lệnh đó là phần trả cho broker.
 
-Chi tiết về Bid và Ask: lệnh khớp khi **Ask** chạm 59.000. SL khớp khi **Bid** chạm 58.400, tức lúc Ask khoảng 58.405. Spread làm SL đến sớm hơn một chút.
+### A. BTCUSD — Sell Limit (tài khoản 1.000 USD)
 
-### B. SOLUSD — Sell Limit
+Giá lúc tính: Bid 59.687,80 · Ask 59.692,80 (spread 5 USD).
 
 | | |
 |---|---|
-| Tín hiệu | Sell Limit 72,00 · SL 73,20 · TP 69,60 |
-| Khoảng cách SL / TP | 1,20 / 2,40 (R:R 2) |
-| Lot tính ra | 10 ÷ 1,20 = 8,33 → bước lot 1 → **8 SOL** |
-| Rủi ro thật | 1,20 × 8 = **9,60 USD** |
-| Lãi nếu chạm TP | 2,40 × 8 = **19,20 USD** |
-| Spread | 0,102 × 8 = **0,82 USD**, khoảng 8,5% của rủi ro (Chủ nhật: 0,66 USD) |
-| Swap | Lệnh Bán: 0 |
+| Lệnh | **Sell Limit 60.500** · SL 61.000 · TP 59.500 |
+| Khoảng cách SL / TP | 500 USD (0,83% giá) / 1.000 USD |
+| Lot | 10 ÷ 500 = **0,02 BTC** |
+| ① Giá trị lệnh | 0,02 × 60.500 = **1.210 USD** |
+| ② Ký quỹ (1:500) | **2,42 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 500 × 0,02 = **−10,00 USD** (1% vốn) |
+| Lãi nếu chạm TP | 1.000 × 0,02 = **+20,00 USD** (2% vốn) |
+| Spread | 5 × 0,02 = 0,10 USD |
+| Swap | 0 (lệnh Bán) |
 
-Lệnh Bán mở ở **Bid** và đóng ở **Ask**.
+Diễn biến:
 
-### C. LNKUSD — lot nhỏ nhất quá lớn
+- Giá đang 59.690, lệnh chờ ở trên. Khi **Bid** tăng lên 60.500 thì lệnh Bán khớp.
+- SL khớp khi **Ask** chạm 61.000, tức lúc biểu đồ (Bid) mới ở 60.995.
+- TP khớp khi **Ask** chạm 59.500, tức biểu đồ phải xuống tới 59.495.
 
-| | |
-|---|---|
-| Tín hiệu | Buy Limit 9,40 · SL 9,25 · TP 9,70 |
-| Khoảng cách SL | 0,15 (1,6% giá) |
-| Lot tính ra | 10 ÷ 0,15 = 66 LINK, **nhỏ hơn lot nhỏ nhất 100 LINK** |
-| Nếu dùng lot nhỏ nhất | Rủi ro = 0,15 × 100 = **15 USD (1,5% vốn)**, vượt 1% |
-| Spread ở 100 LINK | 0,103 × 100 = **10,30 USD**, gần bằng cả mức rủi ro cho phép |
+Lưu ý lot nhỏ nhất: muốn rủi ro 1% với 0,01 BTC thì SL tối đa cách được 10 ÷ 0,01 = 1.000 USD (khoảng 1,7% giá). SL rộng hơn thì ngay cả 0,01 BTC cũng vượt 1%.
 
-Kết luận: với vốn 1.000 USD và spread hiện tại, **LNKUSD gần như không giao dịch được** ở rủi ro 1%.
+### B. ETHUSD — Buy Limit (tài khoản 500 USD)
 
-### D. DOTUSD — spread lớn hơn cả SL
+Giá lúc tính: Bid 1.654,12 · Ask 1.657,02 (spread 2,90 USD).
 
 | | |
 |---|---|
-| Giá | Bid 0,639 · Ask 0,692 (spread 0,053 = 7,7%) |
-| Tín hiệu giả định | Buy Limit 0,692 · SL cách 2% = 0,678 |
-| Ngay khi khớp | Bid 0,639 đã **thấp hơn SL 0,678**, lệnh bị đóng ngay, lỗ cả SL lẫn spread |
+| Lệnh | **Buy Limit 1.640** · SL 1.610 · TP 1.700 |
+| Khoảng cách SL / TP | 30 USD (1,8% giá) / 60 USD |
+| Lot | 5 ÷ 30 = 0,166 → làm tròn xuống **0,16 ETH** |
+| ① Giá trị lệnh | 0,16 × 1.640 = **262,40 USD** |
+| ② Ký quỹ (1:500) | **0,52 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 30 × 0,16 = **−4,80 USD** (0,96% vốn) |
+| Lãi nếu chạm TP | 60 × 0,16 = **+9,60 USD** |
+| Spread | 2,90 × 0,16 = 0,46 USD (khoảng 10% của rủi ro) |
+| Swap nếu giữ qua đêm | 262,40 × 20% ÷ 360 ≈ **0,15 USD/ngày** |
 
-Kết luận: **DOTUSD không giao dịch được.** Dữ liệu tick cho thấy spread khoảng 7,8% cả ngày thường lẫn cuối tuần. Số lần báo giá cũng ít: khoảng 13 nghìn lần/ngày, trong khi BTCUSD hơn 2 triệu lần.
+Rủi ro chỉ 4,80 chứ không phải 5,00 USD vì bot làm tròn xuống. Lệnh giữ 3 ngày thì swap ăn mất khoảng 0,45 USD, gần 5% khoản lãi nếu chạm TP.
+
+### C. SOLUSD — Sell Limit (giả định 500 USD)
+
+Giá lúc tính: Bid 71,042 · Ask 71,144 (spread 0,102 USD).
+
+| | |
+|---|---|
+| Lệnh | **Sell Limit 73,00** · SL 74,20 · TP 70,60 |
+| Khoảng cách SL / TP | 1,20 USD (1,6% giá) / 2,40 USD |
+| Lot | 5 ÷ 1,20 = 4,17 → bước lot 1 → **4 SOL** |
+| ① Giá trị lệnh | 4 × 73 = **292,00 USD** |
+| ② Ký quỹ (1:200) | **1,46 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 1,20 × 4 = **−4,80 USD** |
+| Lãi nếu chạm TP | 2,40 × 4 = **+9,60 USD** |
+| Spread | 0,102 × 4 = 0,41 USD |
+| Swap | 0 (lệnh Bán) |
+
+Bước lot 1 SOL khá thô: muốn 4,17 SOL cũng chỉ được 4.
+
+### D. BNBUSD — Buy Limit (giả định 500 USD)
+
+Giá lúc tính: Bid 551,25 · Ask 553,39 (spread 2,14 USD).
+
+| | |
+|---|---|
+| Lệnh | **Buy Limit 550,00** · SL 541,00 · TP 568,00 |
+| Khoảng cách SL / TP | 9 USD (1,6% giá) / 18 USD |
+| Lot | 5 ÷ 9 = 0,555 → **0,55 BNB** |
+| ① Giá trị lệnh | 0,55 × 550 = **302,50 USD** |
+| ② Ký quỹ (1:200) | **1,51 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 9 × 0,55 = **−4,95 USD** |
+| Lãi nếu chạm TP | 18 × 0,55 = **+9,90 USD** |
+| Spread | 2,14 × 0,55 = **1,18 USD**, khoảng **24% của rủi ro** |
+| Swap nếu giữ qua đêm | ≈ 0,17 USD/ngày |
+
+Spread của BNB rộng nhất trong 6 cặp (0,38% giá). Với SL 1,6% thì gần một phần tư số tiền rủi ro là phí trả broker, nên tỉ lệ thắng cần cao hơn hẳn (mục 9).
+
+### E. XRPUSD — Sell Limit (giả định 500 USD)
+
+Giá lúc tính: Bid 0,9407 · Ask 0,9430 (spread 0,0023 USD).
+
+| | |
+|---|---|
+| Lệnh | **Sell Limit 0,9600** · SL 0,9800 · TP 0,9200 |
+| Khoảng cách SL / TP | 0,0200 USD (2,1% giá) / 0,0400 USD |
+| Lot | 5 ÷ 0,02 = **250 XRP** (lot nhỏ nhất 100, bước 0,01) |
+| ① Giá trị lệnh | 250 × 0,96 = **240,00 USD** |
+| ② Ký quỹ (1:200) | **1,20 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 0,02 × 250 = **−5,00 USD** |
+| Lãi nếu chạm TP | 0,04 × 250 = **+10,00 USD** |
+| Spread | 0,0023 × 250 = 0,58 USD |
+| Swap | 0 (lệnh Bán) |
+
+Giá XRP nhỏ nên dễ nhầm số lẻ. Bot luôn tính theo `point` của MT5 (0,0001 với XRP).
+
+### F. AVXUSD — Buy Limit, lệnh bị bỏ (giả định 500 USD)
+
+Giá lúc tính: Bid 6,5055 · Ask 6,5515 (spread 0,046 USD).
+
+| | |
+|---|---|
+| Lệnh | **Buy Limit 6,50** · SL 6,40 · TP 6,70 |
+| Khoảng cách SL / TP | 0,10 USD (1,5% giá) / 0,20 USD |
+| Lot tính ra | 5 ÷ 0,10 = 50 AVAX, **nhỏ hơn lot nhỏ nhất 100 AVAX** |
+| Theo luật đề xuất | **Bỏ lệnh** |
+
+Nếu ép dùng lot nhỏ nhất 100 AVAX:
+
+| | |
+|---|---|
+| ① Giá trị lệnh | 100 × 6,50 = **650,00 USD** (lớn hơn cả vốn 500) |
+| ② Ký quỹ (1:200) | **3,25 USD** |
+| ③ Rủi ro: lỗ nếu dính SL | 0,10 × 100 = **−10,00 USD = 2% vốn**, gấp đôi mức cho phép |
+| Lãi nếu chạm TP | **+20,00 USD** |
+| Spread | 0,046 × 100 = **4,60 USD**, gần nửa số tiền rủi ro |
+| Swap nếu giữ qua đêm | ≈ 0,36 USD/ngày |
+
+Đây là ví dụ rõ nhất cho thấy: ký quỹ chỉ 3,25 USD trông rất nhỏ, nhưng lệnh trị giá 650 USD, và mất thật tới 10 USD khi dính SL.
+
+### Tóm tắt 6 lệnh
+
+| Cặp | Lệnh | Lot | ① Giá trị lệnh | ② Ký quỹ | ③ Lỗ khi SL | Lãi khi TP | Spread |
+|---|---|---|---|---|---|---|---|
+| BTCUSD | Sell Limit 60.500 | 0,02 | 1.210,00 | 2,42 | −10,00 | +20,00 | 0,10 |
+| ETHUSD | Buy Limit 1.640 | 0,16 | 262,40 | 0,52 | −4,80 | +9,60 | 0,46 |
+| SOLUSD | Sell Limit 73,00 | 4 | 292,00 | 1,46 | −4,80 | +9,60 | 0,41 |
+| BNBUSD | Buy Limit 550,00 | 0,55 | 302,50 | 1,51 | −4,95 | +9,90 | 1,18 |
+| XRPUSD | Sell Limit 0,9600 | 250 | 240,00 | 1,20 | −5,00 | +10,00 | 0,58 |
+| AVXUSD | Buy Limit 6,50 | (bỏ) | (650,00) | (3,25) | (−10,00) | (+20,00) | (4,60) |
+
+Đơn vị USD. Dòng AVXUSD trong ngoặc là trường hợp ép lot nhỏ nhất.
+
+### Ví dụ cặp đã bỏ: LNKUSD và DOTUSD
+
+Hai ví dụ này giữ lại để minh hoạ vì sao hai cặp bị loại (tính với vốn 1.000 USD, rủi ro 10 USD).
+
+**LNKUSD — lot nhỏ nhất quá lớn.** Buy Limit 9,40 · SL 9,25 (cách 0,15). Lot tính ra 10 ÷ 0,15 = 66 LINK, nhỏ hơn lot nhỏ nhất 100. Dùng 100 LINK thì rủi ro 15 USD (1,5% vốn), còn spread ở 100 LINK là 10,30 USD, gần bằng cả mức rủi ro cho phép.
+
+**DOTUSD — spread lớn hơn cả SL.** Bid 0,639 · Ask 0,692 (spread 7,8%). Buy Limit 0,692, SL cách 2% ở 0,678. Ngay khi khớp, Bid 0,639 đã thấp hơn SL, nên lệnh bị đóng ngay.
 
 ## 8. Đo rủi ro và kết quả
 
 | Thuật ngữ | Nghĩa | Ví dụ |
 |---|---|---|
-| **R** | Một đơn vị rủi ro = số tiền mất khi dính SL | Ví dụ A: 1R = 6 USD; TP = 2R = 12 USD |
+| **R** | Một đơn vị rủi ro = số tiền mất khi dính SL | Ví dụ A (BTCUSD): 1R = 10 USD; TP = 2R = 20 USD |
 | **Rủi ro % mỗi lệnh** | 1R tính theo % vốn | 1% của 1.000 USD = 10 USD |
 | **Win rate** (tỉ lệ thắng) | % số lệnh thắng | R:R = 2 thì thắng **trên 33%** là có lãi (chưa tính spread, swap) |
 | **Profit factor** | Tổng lãi ÷ tổng lỗ; trên 1 là có lãi | Thắng 4 lệnh × 2R, thua 6 lệnh × 1R: 8 ÷ 6 = **1,33** |
