@@ -568,7 +568,7 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] Số lệnh mở đồng thời tối đa (tổng, theo cặp); có cho hai cặp tương quan cao cùng lúc không
 - [ ] Thước đo thành công: drawdown tối đa, profit factor, tỉ lệ thắng
 - [ ] Broker, loại tài khoản, đòn bẩy, hedging hay netting
-- [ ] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, 8 cặp BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD (cặp thứ 9 chờ xác nhận). Golden đã có 7 cặp, thiếu DOTUSD. Còn chốt: cặp nào bật trước, cặp nào loại vì spread quá rộng
+- [ ] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, 8 cặp BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD (đã xác nhận chỉ 8 cặp). Golden đã có 7 cặp, thiếu DOTUSD. Spread trên 1%: LNKUSD 1,1%, DOTUSD 7,8%. Ứng viên thay thế có spread dưới 1%: BCHUSD 0,65%, UNIUSD 0,63% (chưa có golden). Xem [thuat-ngu-cfd.md](thuat-ngu-cfd.md) mục 9. Còn chốt: có thay LNK/DOT không, cặp nào bật trước
 
 **Điều kiện xong:** `requirements.md` được duyệt; Python kết nối được MT5 demo và in ra số dư.
 - [ ] `requirements.md` được duyệt

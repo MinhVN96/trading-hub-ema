@@ -7,7 +7,7 @@ Số liệu đọc từ tài khoản demo IC Markets (`ICMarketsSC-Demo`, hedgin
 | | Crypto futures (Binance, Bybit…) | Crypto CFD ở IC Markets |
 |---|---|---|
 | Giao dịch với ai | Sổ lệnh của sàn, với người khác | **Broker** là bên đối ứng; giá do broker đưa ra |
-| Khối lượng | Số coin | Cũng là số coin: ở IC Markets 1 lot crypto = 1 coin (mục 3) |
+| Khối lượng | Số coin | Lot. Với 8 cặp đang dùng, 1 lot = 1 coin (mục 3); vài cặp khác thì 1 lot = 10 hoặc 100 coin (mục 9) |
 | Lãi/lỗ | (Giá ra − giá vào) × số coin | Giống hệt: (giá ra − giá vào) × số lot |
 | Phí giao dịch | Maker/taker | Tài khoản Standard: **không phí hoa hồng**, chi phí nằm trong **spread** (mục 4) |
 | Phí giữ lệnh | Funding rate, 8 giờ một lần, có thể nhận hoặc trả | **Swap**, tính mỗi ngày; hiện tại lệnh Mua trả ~20%/năm, lệnh Bán trả 0 (mục 4) |
@@ -36,12 +36,34 @@ BTCUSD
 
 Hai chữ số in to là phần giá hay thay đổi nhất, chỉ để dễ nhìn.
 
+### Bid và Ask là gì
+
+Giống tiệm vàng hay quầy đổi ngoại tệ: luôn có **hai giá** cùng lúc. Tiệm vàng niêm yết "mua vào 8,0 triệu, bán ra 8,2 triệu". Bạn mua thì trả 8,2; bạn bán lại thì chỉ nhận 8,0.
+
+Ở CFD, broker đóng vai tiệm vàng:
+
+| | Là giá broker… | Nên là giá bạn… | Dòng BTCUSD ở trên |
+|---|---|---|---|
+| **Ask** (giá chào bán, bên phải, luôn cao hơn) | bán cho bạn | **Mua** | 60.061,73 |
+| **Bid** (giá chào mua, bên trái, luôn thấp hơn) | mua lại của bạn | **Bán** | 60.056,73 |
+
+Mỗi lệnh dùng cả hai giá, một lúc mở và một lúc đóng:
+
+| Lệnh | Mở ở | Đóng (tay, SL hay TP) ở |
+|---|---|---|
+| Mua | Ask | Bid |
+| Bán | Bid | Ask |
+
+Bên Binance futures cũng có hai giá này: giá mua tốt nhất và giá bán tốt nhất trên sổ lệnh. Chỉ là ở đó hai giá sát nhau đến mức hầu như không ai để ý.
+
 ## 3. Khối lượng: lot, contract size, point
 
 - **Contract size** = 1 lot bằng bao nhiêu coin. Ở IC Markets, cả 8 cặp crypto đều là **1 lot = 1 coin**. Vì vậy với crypto, "lot" chính là "số coin" như bên futures. (Forex và vàng thì khác: 1 lot EURUSD = 100.000 EUR, 1 lot vàng = 100 ounce. Đó là lý do người ta hay nhầm.)
 - **Point** = bước giá nhỏ nhất. Spread và các khoảng cách trong MT5 thường tính bằng point.
 - **Pip** là đơn vị của Forex. Với crypto **không dùng pip**, chỉ dùng point hoặc USD.
 - **Lot nhỏ nhất / bước lot / lot lớn nhất** = khối lượng được phép đặt. Điểm cần nhớ: **lot nhỏ nhất khác nhau rất nhiều giữa các cặp**.
+  - Đây là **số coin**, không phải số USD. Lot nhỏ nhất của BTCUSD luôn là 0,01 BTC. Giá trị USD thì thay đổi theo giá: BTC 60.000 thì 0,01 BTC ≈ 600 USD, BTC 70.000 thì ≈ 700 USD.
+  - **Bước lot** là mỗi lần tăng thêm bao nhiêu coin, **không nhất thiết bằng lot nhỏ nhất**. BTCUSD có lot nhỏ nhất và bước lot đều là 0,01, nên khối lượng là 0,01 → 0,02 → 0,03 BTC (≈ 601 → 1.202 → 1.803 USD). LNKUSD có lot nhỏ nhất 100 nhưng bước lot 1, nên là 100 → 101 → 102 LINK, không phải nhảy lên 200. XRPUSD bước lot 0,01: 100,00 → 100,01 XRP.
 
 | Cặp | Point | Lot nhỏ nhất | Bước lot | Lot lớn nhất | Giá Ask | Giá trị lệnh nhỏ nhất |
 |---|---|---|---|---|---|---|
@@ -97,7 +119,21 @@ Lãi/lỗ (USD) = (giá mở − giá đóng) × số lot      ← lệnh Bán
 
 ### Spread
 
-Spread = Ask − Bid. Mở lệnh xong là bạn **lỗ ngay đúng bằng spread**, vì lệnh Mua mở ở Ask nhưng được tính giá trị (và đóng) ở Bid.
+**Spread = Ask − Bid**, tức khoảng chênh giữa giá mua và giá bán (mục 2). Ở tiệm vàng, khoảng chênh 0,2 triệu là tiền lời của tiệm. Ở CFD, spread là **tiền công của broker**. Tài khoản Standard không thu phí hoa hồng, nên spread chính là phí giao dịch của bạn.
+
+Mở lệnh xong là bạn **lỗ ngay đúng bằng spread**. Ví dụ với dòng BTCUSD ở mục 2:
+
+- Mua 0,01 BTC ở Ask 60.061,73.
+- Đóng ngay lập tức thì bán ra ở Bid 60.056,73.
+- Lỗ (60.061,73 − 60.056,73) × 0,01 = **0,05 USD**. Giá chưa hề nhúc nhích mà bạn đã mất đúng phần spread.
+
+Spread chỉ trả **một lần cho cả mở lẫn đóng**. Bên Binance futures thì trả phí taker khoảng 0,05% mỗi chiều, cả đi lẫn về khoảng 0,1% giá trị lệnh (tuỳ cấp VIP).
+
+**Vì sao spread quan trọng:**
+
+1. **Là chi phí.** So với phí Binance khoảng 0,1% đi về: BTCUSD (0,008%) còn rẻ hơn, ETHUSD (0,18%) đắt khoảng gấp đôi, LNKUSD (1,1%) đắt khoảng 11 lần.
+2. **Quyết định chỗ khớp lệnh và SL.** Biểu đồ MT5 vẽ theo Bid, nhưng lệnh Mua khớp theo Ask và lệnh Bán dính SL theo Ask. Spread càng rộng thì lệnh càng khác những gì bạn thấy trên biểu đồ (ví dụ 2 bên dưới).
+3. **Đòi tỉ lệ thắng cao hơn.** Nếu SL cách 2% giá mà spread là 0,65% thì mỗi lệnh mất thêm khoảng 0,32R. Với R:R = 2, tỉ lệ thắng hoà vốn từ 33% tăng lên 44% (bảng ở mục 9).
 
 Spread thông thường (trung vị từ tick của ngày thường):
 
@@ -187,7 +223,30 @@ So sánh: funding 0,01%/8 giờ bên futures là khoảng 0,03%/ngày. Vậy **g
 | **Margin level** | Equity ÷ Margin × 100% | |
 | **Stop out** | Margin level tụt tới ngưỡng thì broker tự đóng lệnh, **lệnh lỗ nhiều nhất trước** | 50% |
 
-Đòn bẩy tài khoản là 1:20, nhưng ký quỹ MT5 tính cho crypto thấp hơn nhiều: 0,01 BTC chỉ khoảng 1,2 USD (tương đương ~1:500), các altcoin tương đương ~1:200. **Chưa rõ con số này đúng hay chỉ do cách MT5 tính trên demo.** Sẽ kiểm bằng một lệnh thử ở GĐ 6. Dù ký quỹ là bao nhiêu, bot tính khối lượng theo **rủi ro tới SL**, không theo ký quỹ, nên đòn bẩy cao không làm rủi ro mỗi lệnh lớn hơn.
+**Giá trị lệnh và ký quỹ là hai con số khác nhau**, giống "kích thước vị thế" và "margin" bên futures:
+
+- **Giá trị lệnh** = số lot × giá, **không nhân hay chia đòn bẩy**. 0,02 BTC ở giá 59.909 là lệnh trị giá 1.198 USD. **Lãi/lỗ và rủi ro tính trên con số này.**
+- **Ký quỹ** = phần tiền bị khoá để giữ lệnh = giá trị lệnh × tỉ lệ ký quỹ.
+
+Tài khoản có đòn bẩy 1:20, nhưng **crypto không dùng con số này**. MT5 tính crypto theo kiểu CFD (`trade_calc_mode` = 2), tức là dùng tỉ lệ ký quỹ riêng của từng cặp, không dùng đòn bẩy tài khoản. Số MT5 trả về ngày 28/11/2026:
+
+| Lệnh | Giá trị lệnh | Ký quỹ bị khoá | Tương đương |
+|---|---|---|---|
+| 0,01 BTC | 599 USD | 1,20 USD | 1:500 |
+| 0,02 BTC | 1.198 USD | 2,40 USD | 1:500 |
+| 0,40 ETH | 666 USD | 1,33 USD | 1:500 |
+| 8 SOL | 574 USD | 2,87 USD | 1:200 |
+| 1 BCH | 210 USD | 1,05 USD | 1:200 |
+| 100 UNI | 479 USD | 2,39 USD | 1:200 |
+
+Ví dụ: Mua 0,02 BTC chỉ khoá 2,40 USD. Nhưng nếu BTC giảm 1% thì bạn lỗ 1.198 × 1% = **12 USD**, gấp 5 lần số tiền bị khoá.
+
+Ký quỹ thấp như vậy là **con dao hai lưỡi**:
+
+- Tốt: hiếm khi thiếu ký quỹ.
+- Nguy hiểm: MT5 cho phép mở lệnh rất lớn. 1.000 USD có thể mở tới khoảng 8 BTC, tức lệnh trị giá gần 480.000 USD. Khi đó stop out 50% chỉ kích hoạt lúc tài khoản gần cháy.
+
+Vì vậy bot tính khối lượng theo **rủi ro tới SL**, không theo ký quỹ hay đòn bẩy. Số trên đọc từ tài khoản demo; GĐ 6 kiểm lại bằng một lệnh thử, và kiểm lại trên tài khoản live.
 
 ## 6. Hedging, netting và các loại lệnh
 
@@ -282,3 +341,47 @@ Kết luận: **DOTUSD không giao dịch được.** Dữ liệu tick cho thấ
 | **Max drawdown** | Drawdown lớn nhất trong cả giai đoạn | Thước đo "đau" nhất của chiến lược |
 | **Giới hạn lỗ ngày/tuần** | Lỗ tới mức này thì bot tự ngừng mở lệnh mới tới hết ngày/tuần | Tính từ đầu ngày/tuần, không tính từ đỉnh như drawdown |
 | **Tương quan** | Hai cặp hay chạy cùng chiều | Altcoin thường chạy theo BTC. 3 lệnh Mua cùng lúc trên BTC, ETH, SOL gần như là **một lệnh với rủi ro gấp ba** |
+
+## 9. Toàn bộ crypto CFD ở IC Markets
+
+MT5 có 18 cặp crypto. Bảng xếp theo spread từ hẹp đến rộng. Spread là trung vị tick ngày thứ Tư 25/11/2026; "Báo giá/ngày" đo độ sôi động (càng ít thì giá càng dễ giật).
+
+| Cặp | Coin | 1 lot = | Lot nhỏ nhất | Bước lot | Giá trị lệnh nhỏ nhất | Spread % giá | Báo giá/ngày | Hiện trạng |
+|---|---|---|---|---|---|---|---|---|
+| BTCUSD | Bitcoin | 1 coin | 0,01 | 0,01 | ~599 USD | 0,008% | 3,1 triệu | Đang dùng |
+| SOLUSD | Solana | 1 coin | 1 | 1 | ~72 USD | 0,14% | 134 nghìn | Đang dùng |
+| ETHUSD | Ethereum | 1 coin | 0,01 | 0,01 | ~17 USD | 0,18% | 346 nghìn | Đang dùng |
+| XRPUSD | XRP | 1 coin | 100 | 0,01 | ~95 USD | 0,24% | 107 nghìn | Đang dùng |
+| BNBUSD | BNB | 1 coin | 0,01 | 0,01 | ~6 USD | 0,38% | 201 nghìn | Đang dùng |
+| **UNIUSD** | Uniswap | 1 coin | 100 | 0,01 | ~478 USD | **0,63%** | 79 nghìn | Ứng viên thay thế |
+| **BCHUSD** | Bitcoin Cash | 1 coin | 0,01 | 0,01 | ~2 USD | **0,65%** | 107 nghìn | Ứng viên thay thế |
+| AVXUSD | Avalanche | 1 coin | 100 | 0,01 | ~663 USD | 0,71% | 88 nghìn | Đang dùng |
+| LNKUSD | Chainlink | 1 coin | 100 | 1 | ~929 USD | 1,11% | 92 nghìn | Đang dùng, spread trên 1% |
+| DATAUSD | Streamr | 100 coin | 1 | 1 | ~8 USD | 1,79% | 9 nghìn | |
+| ADAUSD | Cardano | 10 coin | 100 | 0,01 | ~149 USD | 1,81% | 12 nghìn | |
+| XLMUSD | Stellar | 1 coin | 100 | 1 | ~13 USD | 2,34% | 97 nghìn | |
+| LTCUSD | Litecoin | 1 coin | 0,05 | 0,01 | ~2 USD | 2,38% | 78 nghìn | |
+| XTZUSD | Tezos | 10 coin | 100 | 0,01 | ~232 USD | 2,59% | 3 nghìn | |
+| DOGUSD | Dogecoin | 100 coin | 100 | 0,01 | ~590 USD | 4,75% | 18 nghìn | |
+| POLUSD | Polygon | 100 coin | 1 | 0,01 | ~8 USD | 6,75% | 10 nghìn | |
+| DOTUSD | Polkadot | 1 coin | 100 | 1 | ~69 USD | 7,84% | 13 nghìn | Đang dùng, không giao dịch được |
+| KSMUSD | Kusama | 1 coin | 100 | 0,01 | ~278 USD | 15,87% | 16 nghìn | |
+
+Chú ý: ADAUSD, XTZUSD, DOGUSD, POLUSD, DATAUSD có **1 lot khác 1 coin** (10 hoặc 100 coin). Với các cặp này, lãi/lỗ = chênh giá × số lot × contract size. Ví dụ lot nhỏ nhất của DOGUSD là 100 lot = 10.000 DOGE. Bot luôn nhân với `trade_contract_size` đọc từ MT5.
+
+**Spread đòi tỉ lệ thắng bao nhiêu.** Giả định SL cách 2% giá và R:R = 2. Chi phí spread tính theo R là c = spread % ÷ 2%. Mỗi lệnh thắng được 2R − c, thua mất 1R + c, nên tỉ lệ thắng hoà vốn = (1 + c) ÷ 3. Chưa tính swap.
+
+| Cặp | Spread % | Chi phí mỗi lệnh | Tỉ lệ thắng hoà vốn | Rủi ro tối thiểu ở SL 2% |
+|---|---|---|---|---|
+| BTCUSD | 0,008% | 0,004R | 33,5% | 12,0 USD |
+| SOLUSD | 0,14% | 0,07R | 35,7% | 1,4 USD |
+| ETHUSD | 0,18% | 0,09R | 36,3% | 0,3 USD |
+| XRPUSD | 0,24% | 0,12R | 37,4% | 1,9 USD |
+| BNBUSD | 0,38% | 0,19R | 39,6% | 0,1 USD |
+| UNIUSD | 0,63% | 0,31R | 43,8% | 9,6 USD |
+| BCHUSD | 0,65% | 0,32R | 44,1% | 0,04 USD |
+| AVXUSD | 0,71% | 0,35R | 45,2% | 13,3 USD |
+| LNKUSD | 1,11% | 0,55R | 51,8% | 18,6 USD |
+| DOTUSD | 7,84% | 3,92R | 164% (không thể) | 1,4 USD |
+
+Nếu SL thật của chiến lược rộng hơn 2% thì chi phí theo R nhỏ hơn, và ngược lại. GĐ 3–4 sẽ tính lại bằng SL thật từ backtest.
