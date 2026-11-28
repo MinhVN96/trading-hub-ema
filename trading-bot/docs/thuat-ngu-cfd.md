@@ -1,6 +1,6 @@
 # Thuật ngữ Crypto CFD cho người chuyển từ crypto futures
 
-Số liệu đọc từ tài khoản demo IC Markets (`ICMarketsSC-Demo`, hedging, 1:20, 1.000 USD) ngày **thứ Bảy 28/11/2026**. Spread cuối tuần thường giãn rộng hơn ngày thường, nên các con số spread và các ví dụ dựa trên spread cần đo lại vào ngày thường. GĐ 3 sẽ đo phân bố spread thật theo giờ cho từng cặp.
+Số liệu đọc từ tài khoản demo IC Markets (`ICMarketsSC-Demo`, hedging, 1:20, 1.000 USD) ngày 28/11/2026. Thông số lot đọc từ MT5. Spread lấy từ **dữ liệu tick** (từng lần báo giá) của 4 ngày: thứ Tư 25/11, thứ Sáu 27/11, Chủ nhật 22/11 và thứ Bảy 28/11. Spread là của tài khoản demo; tài khoản live có thể khác. GĐ 3 sẽ đo lại phân bố spread theo giờ trên dữ liệu dài hơn.
 
 ## 1. Crypto CFD khác crypto futures ở đâu
 
@@ -12,7 +12,7 @@ Số liệu đọc từ tài khoản demo IC Markets (`ICMarketsSC-Demo`, hedgin
 | Phí giao dịch | Maker/taker | Tài khoản Standard: **không phí hoa hồng**, chi phí nằm trong **spread** (mục 4) |
 | Phí giữ lệnh | Funding rate, 8 giờ một lần, có thể nhận hoặc trả | **Swap**, tính mỗi ngày; hiện tại lệnh Mua trả ~20%/năm, lệnh Bán trả 0 (mục 4) |
 | Thanh lý | Theo từng vị thế (isolated) hoặc cả ví (cross) | Luôn tính trên **cả tài khoản**, giống cross: stop out ở mức ký quỹ 50% (mục 5) |
-| Giờ giao dịch | 24/7 | Gần 24/7; broker có thể bảo trì ngắn; spread giãn cuối tuần |
+| Giờ giao dịch | 24/7 | Gần 24/7; broker có thể bảo trì ngắn. Spread thường gần như cố định, nhưng thỉnh thoảng giật rộng (mục 4) |
 
 ## 2. Đọc bảng giá MT5
 
@@ -56,6 +56,36 @@ Hai chữ số in to là phần giá hay thay đổi nhất, chỉ để dễ nh
 
 Với vốn 1.000 USD, lệnh nhỏ nhất của BTCUSD, AVXUSD và LNKUSD đã chiếm 60–94% giá trị tài khoản. Ký quỹ nhờ đòn bẩy vẫn đủ, nhưng **rủi ro theo USD ở lot nhỏ nhất** có thể vượt mức bạn cho phép (ví dụ C ở mục 7).
 
+### Vì sao lot nhỏ nhất mỗi cặp một khác
+
+Cả 8 cặp đều có contract size 1, tức 1 lot = 1 coin. Thứ khác nhau là **lot nhỏ nhất** và **bước lot**. Hai con số này do **broker tự đặt** cho từng cặp, không theo một công thức chung:
+
+- **Không theo giá trị lệnh.** 100 XRP chỉ khoảng 95 USD, nhưng 100 AVAX khoảng 664 USD, còn ETH tối thiểu chỉ khoảng 17 USD. Nếu broker đặt theo giá trị thì các con số đã gần nhau.
+- **Lý do thường gặp:** broker phải đặt lệnh đối ứng ở nhà cung cấp thanh khoản của họ. Nhà cung cấp có khối lượng tối thiểu riêng cho từng coin, và broker đặt lot nhỏ nhất theo đó. Coin giá thấp thường bị đặt tròn 100 coin. IC Markets không công bố lý do cho từng cặp.
+- **Giống bên Binance:** mỗi cặp futures cũng có khối lượng tối thiểu (`minQty`) và bước khối lượng (`stepSize`) riêng. Ở CFD thì con số tối thiểu thường lớn hơn nhiều.
+- **Có thể đổi bất cứ lúc nào.** Vì vậy bot đọc `volume_min` và `volume_step` từ MT5 trước mỗi lệnh, không ghi cứng.
+
+**Lot nhỏ nhất quyết định rủi ro nhỏ nhất bạn có thể đặt.** Rủi ro tối thiểu = giá trị lệnh nhỏ nhất × khoảng cách SL (% giá). Ở vốn 1.000 USD, mức cho phép 1% là 10 USD:
+
+| Cặp | Giá trị lệnh nhỏ nhất | Rủi ro tối thiểu, SL 1% | Rủi ro tối thiểu, SL 2% |
+|---|---|---|---|
+| BTCUSD | ~601 USD | 6,01 USD | **12,03 USD** (vượt 10) |
+| ETHUSD | ~17 USD | 0,17 USD | 0,33 USD |
+| BNBUSD | ~6 USD | 0,06 USD | 0,11 USD |
+| SOLUSD | ~72 USD | 0,72 USD | 1,44 USD |
+| XRPUSD | ~95 USD | 0,95 USD | 1,91 USD |
+| DOTUSD | ~69 USD | 0,69 USD | 1,39 USD |
+| AVXUSD | ~666 USD | 6,66 USD | **13,33 USD** (vượt 10) |
+| LNKUSD | ~942 USD | 9,42 USD | **18,83 USD** (vượt 10) |
+
+Ví dụ: nếu tín hiệu BTCUSD có SL cách 2% giá thì ngay cả 0,01 BTC cũng đã rủi ro 12 USD. Bot phải chọn giữa bỏ lệnh và chấp nhận 1,2%. Đây là một mục cần chốt trong `requirements.md`.
+
+**Bước lot làm lệch rủi ro một chút.** Bot luôn làm tròn **xuống** để không vượt rủi ro cho phép:
+
+- ETHUSD bước 0,01: 10 USD ÷ SL 25 USD = 0,40 ETH, rủi ro đúng 10 USD.
+- SOLUSD bước 1: 10 USD ÷ SL 1,20 USD = 8,33, làm tròn xuống **8 SOL**, rủi ro 9,60 USD.
+- LNKUSD bước 1 và tối thiểu 100: muốn 66 LINK cũng không được, thấp nhất là 100.
+
 **Công thức lãi/lỗ** (cả 8 cặp đều niêm yết bằng USD, contract size 1):
 
 ```
@@ -69,18 +99,67 @@ Lãi/lỗ (USD) = (giá mở − giá đóng) × số lot      ← lệnh Bán
 
 Spread = Ask − Bid. Mở lệnh xong là bạn **lỗ ngay đúng bằng spread**, vì lệnh Mua mở ở Ask nhưng được tính giá trị (và đóng) ở Bid.
 
-| Cặp | Spread (point) | Spread (USD/coin) | % giá | Chi phí spread ở lot nhỏ nhất |
-|---|---|---|---|---|
-| BTCUSD | 500 | 5,00 | 0,008% | 0,05 USD |
-| ETHUSD | 296 | 2,96 | 0,18% | 0,03 USD |
-| BNBUSD | 2.070 | 2,07 | 0,37% | 0,02 USD |
-| SOLUSD | 920 | 0,092 | 0,13% | 0,09 USD |
-| XRPUSD | 23 | 0,0023 | 0,24% | 0,23 USD |
-| AVXUSD | 460 | 0,046 | 0,69% | 4,60 USD |
-| LNKUSD | 103 | 0,103 | **1,1%** | **10,30 USD** |
-| DOTUSD | 53 | 0,053 | **7,7%** | 5,30 USD |
+Spread thông thường (trung vị từ tick của ngày thường):
 
-So với futures (spread thường dưới 0,01%), spread CFD của altcoin **rộng hơn rất nhiều**, nhất là cuối tuần. Với chiến lược khung 15m có SL vài %, spread 1–8% có thể ăn hết lợi thế. Đây là lý do cần **spread trần**: spread vượt ngưỡng thì bot không vào lệnh.
+| Cặp | Spread (point) | Spread (USD/coin) | % giá | Lot nhỏ nhất | Chi phí spread ở lot nhỏ nhất |
+|---|---|---|---|---|---|
+| BTCUSD | 500 | 5,00 | 0,008% | 0,01 | 0,05 USD |
+| ETHUSD | 296 | 2,96 | 0,18% | 0,01 | 0,03 USD |
+| BNBUSD | 2.100 | 2,10 | 0,38% | 0,01 | 0,02 USD |
+| SOLUSD | 1.020 | 0,102 | 0,14% | 1 | 0,10 USD |
+| XRPUSD | 23 | 0,0023 | 0,24% | 100 | 0,23 USD |
+| AVXUSD | 470 | 0,047 | 0,71% | 100 | 4,70 USD |
+| LNKUSD | 103 | 0,103 | **1,1%** | 100 | **10,30 USD** |
+| DOTUSD | 54 | 0,054 | **7,8%** | 100 | 5,40 USD |
+
+Cách đọc một dòng, lấy SOLUSD: spread 1.020 point × point 0,0001 = 0,102 USD mỗi SOL. Mở 1 SOL (lot nhỏ nhất) thì lỗ ngay 0,10 USD; mở 8 SOL thì lỗ ngay 0,82 USD.
+
+So với futures (spread thường dưới 0,01%), spread CFD của altcoin **rộng hơn rất nhiều**. Với chiến lược khung 15m có SL vài %, spread 1–8% có thể ăn hết lợi thế. Đây là lý do cần **spread trần**: spread vượt ngưỡng thì bot không vào lệnh.
+
+### Spread ngày thường và cuối tuần
+
+Với Forex, spread giãn mạnh lúc thị trường đóng và mở lại đầu tuần. Crypto CFD ở IC Markets thì khác: dữ liệu tick cho thấy **spread thông thường gần như cố định**, ngày thường và cuối tuần như nhau. Khác biệt nằm ở **những lần giật**: spread bỗng rộng gấp vài lần trong vài giây, thường khi giá chạy nhanh hoặc thanh khoản mỏng.
+
+Bảng dưới so một ngày thường (thứ Tư 25/11) với một ngày cuối tuần (Chủ nhật 22/11). "Trung vị" là mức spread bạn gặp phần lớn thời gian. "1% lúc tệ nhất" là mức mà chỉ 1% số lần báo giá rộng hơn.
+
+| Cặp | Trung vị: thứ Tư / CN | 1% lúc tệ nhất: thứ Tư / CN | Lớn nhất trong ngày: thứ Tư / CN |
+|---|---|---|---|
+| BTCUSD | 5,00 / 5,00 USD | 21,31 / **39,78 USD** | 66,91 / **91,99 USD** |
+| ETHUSD | 2,96 / 2,96 USD | 3,57 / 3,82 USD | 14,78 / 4,70 USD |
+| BNBUSD | 2,10 / 2,10 USD | 2,18 / 2,19 USD | 2,69 / 2,81 USD |
+| SOLUSD | 0,102 / **0,082 USD** | 0,122 / 0,102 USD | 0,122 / 0,132 USD |
+| XRPUSD | 0,0023 / 0,0022 USD | 0,0025 / 0,0023 USD | 0,0027 / 0,0027 USD |
+| AVXUSD | 0,047 / 0,047 USD | 0,048 / 0,048 USD | 0,056 / 0,051 USD |
+| LNKUSD | 0,103 / 0,106 USD | 0,111 / 0,111 USD | 0,125 / 0,112 USD |
+| DOTUSD | 0,054 / 0,054 USD | 0,054 / 0,054 USD | 0,056 / 0,054 USD |
+
+Rút ra:
+
+- **Altcoin:** spread gần như cố định cả tuần. Spread rộng của LNKUSD, AVXUSD, DOTUSD là rộng **thường trực**, đợi ngày thường cũng không hẹp lại. Riêng SOLUSD cuối tuần còn rẻ hơn ngày thường khoảng 20%.
+- **BTCUSD:** bình thường vẫn 5 USD, nhưng cuối tuần **giật mạnh và thường xuyên hơn**. Xét theo giờ trong 7 ngày gần nhất, cuối tuần có nhiều giờ spread chạm 100 USD (10.000 point), gấp 20 lần bình thường. Ngày thường cao nhất khoảng 94 USD.
+
+**Ví dụ 1: lệnh Mua BTCUSD, chi phí spread.** Buy 0,01 BTC: lúc bình thường mất 5 × 0,01 = **0,05 USD**. Nếu khớp đúng lúc spread giật 40 USD thì mất 40 × 0,01 = **0,40 USD**. Ở lot nhỏ thì vẫn nhỏ, chưa đáng lo.
+
+**Ví dụ 2: lệnh Bán BTCUSD bị spread quét SL.** Đây mới là rủi ro thật:
+
+| | |
+|---|---|
+| Lệnh | Sell 0,01 BTC ở 60.500 · SL 61.100 · TP 59.300 |
+| Biểu đồ MT5 vẽ theo | **Bid** |
+| Lệnh Bán dính SL khi | **Ask** chạm 61.100 |
+| Lúc bình thường | Bid 61.000 → Ask = 61.005. Còn cách SL 95 USD, an toàn |
+| Chủ nhật, spread giật 100 USD | Bid vẫn 61.000 → Ask = **61.100**, SL khớp |
+| Kết quả | Lỗ 6 USD, dù trên biểu đồ giá **chưa từng chạm** 61.100 |
+
+Lệnh Mua thì ngược lại: SL khớp theo Bid, nên spread giật làm Bid tụt xuống và cũng có thể quét SL của lệnh Mua.
+
+**Ví dụ 3: SOLUSD rẻ hơn vào cuối tuần.** Sell 8 SOL: thứ Tư mất 0,102 × 8 = **0,82 USD**, Chủ nhật mất 0,082 × 8 = **0,66 USD**.
+
+Bot sẽ xử lý như sau (chốt chi tiết ở GĐ 1):
+
+- **Kiểm spread ngay trước khi đặt lệnh.** Spread vượt trần thì không vào lệnh. Trần đặt riêng cho từng cặp, ví dụ gấp đôi trung vị.
+- **SL phải cách giá xa hơn nhiều so với spread.** Với BTCUSD, SL cách 600 USD thì một lần giật 100 USD vẫn chưa tới. SL chỉ cách 100 USD thì rất dễ bị quét.
+- **Đo lại spread trên tài khoản live**, vì spread demo và live có thể khác nhau.
 
 ### Swap
 
@@ -163,7 +242,7 @@ Chi tiết về Bid và Ask: lệnh khớp khi **Ask** chạm 59.000. SL khớp 
 | Lot tính ra | 10 ÷ 1,20 = 8,33 → bước lot 1 → **8 SOL** |
 | Rủi ro thật | 1,20 × 8 = **9,60 USD** |
 | Lãi nếu chạm TP | 2,40 × 8 = **19,20 USD** |
-| Spread | 0,092 × 8 = **0,74 USD**, khoảng 8% của rủi ro |
+| Spread | 0,102 × 8 = **0,82 USD**, khoảng 8,5% của rủi ro (Chủ nhật: 0,66 USD) |
 | Swap | Lệnh Bán: 0 |
 
 Lệnh Bán mở ở **Bid** và đóng ở **Ask**.
@@ -188,7 +267,7 @@ Kết luận: với vốn 1.000 USD và spread hiện tại, **LNKUSD gần như
 | Tín hiệu giả định | Buy Limit 0,692 · SL cách 2% = 0,678 |
 | Ngay khi khớp | Bid 0,639 đã **thấp hơn SL 0,678**, lệnh bị đóng ngay, lỗ cả SL lẫn spread |
 
-Kết luận: ở spread lúc đo, **DOTUSD không giao dịch được**. Phải đo lại vào ngày thường.
+Kết luận: **DOTUSD không giao dịch được.** Dữ liệu tick cho thấy spread khoảng 7,8% cả ngày thường lẫn cuối tuần. Số lần báo giá cũng ít: khoảng 13 nghìn lần/ngày, trong khi BTCUSD hơn 2 triệu lần.
 
 ## 8. Đo rủi ro và kết quả
 
