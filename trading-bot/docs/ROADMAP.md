@@ -29,7 +29,7 @@ Ba vướng mắc quyết định kiến trúc:
 | Mức tự động | Hệ thống **tự đặt lệnh, tự quản lý lệnh, tự ghi lịch sử** trên tài khoản demo, không cần bạn bấm duyệt. Chạy demo bao lâu và khi nào sang live **do bạn quyết định** |
 | Tài khoản demo (26/11/2026) | Dùng **tài khoản broker thật** (đăng ký thật ở IC Markets), bên trong tạo **tài khoản MT5 con loại demo**. Sau này tài khoản MT5 live được tạo dưới cùng tài khoản broker đó |
 | Quyền AI (cập nhật 26/11/2026) | **Tạm thời không dùng AI**, để không tốn phí Claude API. Bot vào lệnh đúng theo chỉ báo, qua bộ lọc cứng và bộ quản lý rủi ro. Nhật ký và báo cáo do code tạo từ dữ liệu. Module AI vẫn được thiết kế sẵn dưới dạng bật/tắt; GĐ 8 làm khi có kinh phí, lúc đó bắt đầu bằng chế độ bóng |
-| Sản phẩm (cập nhật 28/11/2026) | **Chỉ Crypto CFD**: BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD. Không làm Forex, Vàng/kim loại, chỉ số. Thuật ngữ và thông số từng cặp: [thuat-ngu-cfd.md](thuat-ngu-cfd.md) |
+| Sản phẩm (cập nhật 28/11/2026) | **Chỉ Crypto CFD**, 6 cặp: BTCUSD, ETHUSD, SOLUSD, BNBUSD, AVXUSD, XRPUSD (bỏ LNKUSD, DOTUSD vì spread quá rộng). **Mỗi tài khoản MT5 giao dịch đúng một cặp.** Không làm Forex, Vàng/kim loại, chỉ số. Thuật ngữ và thông số từng cặp: [thuat-ngu-cfd.md](thuat-ngu-cfd.md) |
 | Truy cập (25/11/2026) | Bảo vệ bằng **đăng nhập + 2FA và phân quyền**, không chỉ dựa vào mạng riêng: ai đăng nhập thì chỉ thấy tài khoản broker và tài khoản MT5 của chính mình. Nhờ vậy web đưa ra Internet công khai được. Khi chỉ có bạn dùng thì vẫn có thể chỉ mở qua Tailscale cho tiết kiệm và an toàn hơn (mục 2.5.2) |
 | Mô hình tài khoản (26/11/2026) | Ba tầng: **tài khoản hệ thống** (đăng nhập web) → **tài khoản broker** (hồ sơ khách hàng ở IC Markets, Exness…) → **tài khoản MT5 con** (nơi đặt lệnh thật). Một tài khoản hệ thống được liên kết nhiều broker; mỗi broker là một khu tách biệt (terminal, worker, dữ liệu, cấu hình, dừng khẩn riêng). Hệ thống không lưu mật khẩu khu vực khách hàng của broker. Chi tiết: [security.md](security.md) mục 2 |
 | Đánh giá AI (25/11/2026) | Khi bật AI: không cần người duyệt từng quyết định; hệ thống ghi lại để truy vết và tự chấm theo kết quả thật |
@@ -563,12 +563,12 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] (B+C) Viết `docs/requirements.md`
 
 **Cần chốt:**
-- [ ] Vốn demo giả định; rủi ro tối đa mỗi lệnh (% vốn)
+- [ ] Vốn demo giả định; rủi ro tối đa mỗi lệnh (% vốn) — 28/11/2026: vốn demo = vốn live dự định, **300–500 USD mỗi tài khoản**; trước mắt chạy 2 tài khoản, đủ vốn mới mở thêm. Rủi ro % **để trống**, chốt sau khi có cách đặt SL từ phương pháp vào lệnh (GĐ 1)
 - [ ] Giới hạn lỗ ngày / tuần thì bot tự ngừng
-- [ ] Số lệnh mở đồng thời tối đa (tổng, theo cặp); có cho hai cặp tương quan cao cùng lúc không
+- [ ] Số lệnh mở đồng thời tối đa (tổng, theo cặp); có cho hai cặp tương quan cao cùng lúc không — 28/11/2026: mỗi tài khoản một cặp, nên trong một tài khoản không có hai cặp cùng lúc. Còn chốt: số lệnh mở cùng lúc trong một tài khoản; có giới hạn chung giữa các tài khoản không
 - [ ] Thước đo thành công: drawdown tối đa, profit factor, tỉ lệ thắng
 - [ ] Broker, loại tài khoản, đòn bẩy, hedging hay netting
-- [ ] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, 8 cặp BTCUSD, ETHUSD, LNKUSD, SOLUSD, BNBUSD, DOTUSD, AVXUSD, XRPUSD (đã xác nhận chỉ 8 cặp). Golden đã có 7 cặp, thiếu DOTUSD. Spread trên 1%: LNKUSD 1,1%, DOTUSD 7,8%. Ứng viên thay thế có spread dưới 1%: BCHUSD 0,65%, UNIUSD 0,63% (chưa có golden). Xem [thuat-ngu-cfd.md](thuat-ngu-cfd.md) mục 9. Còn chốt: có thay LNK/DOT không, cặp nào bật trước
+- [ ] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, **6 cặp** BTCUSD, ETHUSD, SOLUSD, BNBUSD, AVXUSD, XRPUSD; bỏ LNKUSD (spread 1,1%) và DOTUSD (7,8%), không thay cặp khác. Cả 6 cặp đã có golden. Mỗi tài khoản một cặp. Ở vốn 300–500 USD, lot nhỏ nhất của BTCUSD, AVXUSD đã rủi ro 1,2–2,2% vốn với SL 1% ([thuat-ngu-cfd.md](thuat-ngu-cfd.md) mục 5). Còn chốt: 2 cặp nào chạy trước
 
 **Điều kiện xong:** `requirements.md` được duyệt; Python kết nối được MT5 demo và in ra số dư.
 - [ ] `requirements.md` được duyệt
@@ -638,7 +638,7 @@ Phần dùng chung (swing, CHoCH/BOS, vùng OF) vào `strategy_kit/`; phần ri�
 - [ ] Port nguyên hành vi Pine, hay sửa theo đặc tả rồi cập nhật ngược lại Pine
 - [ ] Xử lý RE10110 và chạy mutation test lần đầu: trước hay sau khi port
 
-**Điều kiện xong:** PP1 lệch 0 sự kiện trên 7 cặp crypto; mọi mutant bị bắt.
+**Điều kiện xong:** PP1 lệch 0 sự kiện trên 6 cặp crypto; mọi mutant bị bắt.
 
 ### GĐ 5 — Backtest + PP2
 - [ ] (C) `SimBroker`: lệnh limit, SL/TP, spread, phí, swap, trượt giá

@@ -2,12 +2,14 @@
 
 Số liệu đọc từ tài khoản demo IC Markets (`ICMarketsSC-Demo`, hedging, 1:20, 1.000 USD) ngày 28/11/2026. Thông số lot đọc từ MT5. Spread lấy từ **dữ liệu tick** (từng lần báo giá) của 4 ngày: thứ Tư 25/11, thứ Sáu 27/11, Chủ nhật 22/11 và thứ Bảy 28/11. Spread là của tài khoản demo; tài khoản live có thể khác. GĐ 3 sẽ đo lại phân bố spread theo giờ trên dữ liệu dài hơn.
 
+**Cặp giao dịch (chốt 28/11/2026): 6 cặp** BTCUSD, ETHUSD, SOLUSD, BNBUSD, AVXUSD, XRPUSD. Đã bỏ LNKUSD và DOTUSD vì spread quá rộng, không thay bằng cặp khác. Tài liệu vẫn giữ hai cặp này trong các ví dụ để minh hoạ trường hợp không giao dịch được.
+
 ## 1. Crypto CFD khác crypto futures ở đâu
 
 | | Crypto futures (Binance, Bybit…) | Crypto CFD ở IC Markets |
 |---|---|---|
 | Giao dịch với ai | Sổ lệnh của sàn, với người khác | **Broker** là bên đối ứng; giá do broker đưa ra |
-| Khối lượng | Số coin | Lot. Với 8 cặp đang dùng, 1 lot = 1 coin (mục 3); vài cặp khác thì 1 lot = 10 hoặc 100 coin (mục 9) |
+| Khối lượng | Số coin | Lot. Với các cặp đang dùng, 1 lot = 1 coin (mục 3); vài cặp khác thì 1 lot = 10 hoặc 100 coin (mục 9) |
 | Lãi/lỗ | (Giá ra − giá vào) × số coin | Giống hệt: (giá ra − giá vào) × số lot |
 | Phí giao dịch | Maker/taker | Tài khoản Standard: **không phí hoa hồng**, chi phí nằm trong **spread** (mục 4) |
 | Phí giữ lệnh | Funding rate, 8 giờ một lần, có thể nhận hoặc trả | **Swap**, tính mỗi ngày; hiện tại lệnh Mua trả ~20%/năm, lệnh Bán trả 0 (mục 4) |
@@ -246,7 +248,46 @@ Ký quỹ thấp như vậy là **con dao hai lưỡi**:
 - Tốt: hiếm khi thiếu ký quỹ.
 - Nguy hiểm: MT5 cho phép mở lệnh rất lớn. 1.000 USD có thể mở tới khoảng 8 BTC, tức lệnh trị giá gần 480.000 USD. Khi đó stop out 50% chỉ kích hoạt lúc tài khoản gần cháy.
 
-Vì vậy bot tính khối lượng theo **rủi ro tới SL**, không theo ký quỹ hay đòn bẩy. Số trên đọc từ tài khoản demo; GĐ 6 kiểm lại bằng một lệnh thử, và kiểm lại trên tài khoản live.
+Vì vậy bot tính khối lượng theo **rủi ro tới SL**, không theo ký quỹ hay đòn bẩy.
+
+### Đòn bẩy không phải mức tối thiểu
+
+**1:500 là mức tối đa broker cho vay**, tức bạn chỉ cần đặt cọc 1/500 giá trị lệnh. Đây không phải mức bắt buộc phải có. Tài khoản đặt 1:20 vẫn đặt lệnh crypto bình thường: con số 1:20 áp dụng cho sản phẩm khác (Forex…), còn với crypto thì MT5 bỏ qua nó và dùng tỉ lệ riêng của từng cặp. Bằng chứng: MT5 tính ký quỹ 1,20 USD cho lệnh 0,01 BTC ngay trên tài khoản 1:20 của bạn (bảng ở trên).
+
+**Mỗi lệnh có ba con số, và đòn bẩy chỉ đổi con số thứ hai:**
+
+| Con số | Cách tính | Ý nghĩa | Đòn bẩy có làm đổi không |
+|---|---|---|---|
+| ① Giá trị lệnh | lot × giá | Giá chạy 1% thì lãi/lỗ 1% của con số này | Không |
+| ② Ký quỹ | giá trị lệnh ÷ 500 (hoặc 200) | Tiền bị khoá, đóng lệnh là nhận lại | **Có** |
+| ③ Rủi ro | lot × khoảng cách từ Entry tới SL | Tiền mất thật nếu dính SL | Không |
+
+Ví dụ ở tài khoản 400 USD: Mua 0,10 ETH ở 1.665, SL 1.632 (cách 33 USD, khoảng 2%).
+
+| | Ký quỹ 1:500 (thực tế) | Nếu ký quỹ là 1:20 |
+|---|---|---|
+| ① Giá trị lệnh | 166,50 USD | 166,50 USD |
+| ② Ký quỹ bị khoá | **0,33 USD** | **8,33 USD** |
+| ③ Mất nếu dính SL | 0,10 × 33 = 3,30 USD (0,8% vốn) | 3,30 USD (0,8% vốn) |
+
+Đòn bẩy khác nhau nhưng tiền mất khi dính SL vẫn y như nhau.
+
+**Khác với isolated margin bên Binance.** Bên Binance, mở isolated x20 với 30 USD margin thì lệnh trị giá 600 USD, và lỗ tối đa chỉ là 30 USD margin đó (giá đi ngược 5% là bị thanh lý). Vì vậy bên futures người ta hay coi margin là "tiền thật bỏ vào lệnh". MT5 **không có isolated**: toàn bộ tiền trong tài khoản đứng sau mọi lệnh. Lệnh 0,01 BTC chỉ khoá 1,20 USD, nhưng nếu không có SL và BTC giảm 10% thì vẫn lỗ 60 USD. Lỗ tiếp thì sẽ bị stop out khi gần hết tài khoản. Vì vậy: **lệnh nào cũng phải có SL, và tiền thật bỏ vào lệnh chính là con số ③.**
+
+### Tài khoản 300–500 USD
+
+Quyết định ngày 28/11/2026: mỗi tài khoản MT5 giao dịch một cặp, vốn 300–500 USD mỗi tài khoản. Ở vốn này, lot nhỏ nhất đã quyết định rủi ro tối thiểu tính theo % vốn:
+
+| Cặp | Giá trị lệnh nhỏ nhất | SL 1%: vốn 300 / 500 | SL 2%: vốn 300 / 500 |
+|---|---|---|---|
+| BTCUSD | ~599 USD | **2,0% / 1,2%** | **4,0% / 2,4%** |
+| AVXUSD | ~663 USD | **2,2% / 1,3%** | **4,4% / 2,7%** |
+| XRPUSD | ~95 USD | 0,32% / 0,19% | 0,63% / 0,38% |
+| SOLUSD | ~72 USD | 0,24% / 0,14% | 0,48% / 0,29% |
+| ETHUSD | ~17 USD | 0,06% / 0,03% | 0,11% / 0,07% |
+| BNBUSD | ~6 USD | 0,02% / 0,01% | 0,04% / 0,02% |
+
+Ví dụ: tài khoản BTCUSD 300 USD, SL cách 2% thì ngay cả 0,01 BTC cũng đã rủi ro 4% vốn mỗi lệnh. BTCUSD và AVXUSD cần vốn lớn hơn, hoặc SL rất hẹp. Bốn cặp còn lại chia khối lượng thoải mái. Số trên đọc từ tài khoản demo; GĐ 6 kiểm lại bằng một lệnh thử, và kiểm lại trên tài khoản live.
 
 ## 6. Hedging, netting và các loại lệnh
 
@@ -353,10 +394,10 @@ MT5 có 18 cặp crypto. Bảng xếp theo spread từ hẹp đến rộng. Spre
 | ETHUSD | Ethereum | 1 coin | 0,01 | 0,01 | ~17 USD | 0,18% | 346 nghìn | Đang dùng |
 | XRPUSD | XRP | 1 coin | 100 | 0,01 | ~95 USD | 0,24% | 107 nghìn | Đang dùng |
 | BNBUSD | BNB | 1 coin | 0,01 | 0,01 | ~6 USD | 0,38% | 201 nghìn | Đang dùng |
-| **UNIUSD** | Uniswap | 1 coin | 100 | 0,01 | ~478 USD | **0,63%** | 79 nghìn | Ứng viên thay thế |
-| **BCHUSD** | Bitcoin Cash | 1 coin | 0,01 | 0,01 | ~2 USD | **0,65%** | 107 nghìn | Ứng viên thay thế |
+| UNIUSD | Uniswap | 1 coin | 100 | 0,01 | ~478 USD | 0,63% | 79 nghìn | Không dùng (chọn giữ 6 cặp) |
+| BCHUSD | Bitcoin Cash | 1 coin | 0,01 | 0,01 | ~2 USD | 0,65% | 107 nghìn | Không dùng (chọn giữ 6 cặp) |
 | AVXUSD | Avalanche | 1 coin | 100 | 0,01 | ~663 USD | 0,71% | 88 nghìn | Đang dùng |
-| LNKUSD | Chainlink | 1 coin | 100 | 1 | ~929 USD | 1,11% | 92 nghìn | Đang dùng, spread trên 1% |
+| LNKUSD | Chainlink | 1 coin | 100 | 1 | ~929 USD | 1,11% | 92 nghìn | Đã bỏ 28/11/2026 |
 | DATAUSD | Streamr | 100 coin | 1 | 1 | ~8 USD | 1,79% | 9 nghìn | |
 | ADAUSD | Cardano | 10 coin | 100 | 0,01 | ~149 USD | 1,81% | 12 nghìn | |
 | XLMUSD | Stellar | 1 coin | 100 | 1 | ~13 USD | 2,34% | 97 nghìn | |
@@ -364,7 +405,7 @@ MT5 có 18 cặp crypto. Bảng xếp theo spread từ hẹp đến rộng. Spre
 | XTZUSD | Tezos | 10 coin | 100 | 0,01 | ~232 USD | 2,59% | 3 nghìn | |
 | DOGUSD | Dogecoin | 100 coin | 100 | 0,01 | ~590 USD | 4,75% | 18 nghìn | |
 | POLUSD | Polygon | 100 coin | 1 | 0,01 | ~8 USD | 6,75% | 10 nghìn | |
-| DOTUSD | Polkadot | 1 coin | 100 | 1 | ~69 USD | 7,84% | 13 nghìn | Đang dùng, không giao dịch được |
+| DOTUSD | Polkadot | 1 coin | 100 | 1 | ~69 USD | 7,84% | 13 nghìn | Đã bỏ 28/11/2026 |
 | KSMUSD | Kusama | 1 coin | 100 | 0,01 | ~278 USD | 15,87% | 16 nghìn | |
 
 Chú ý: ADAUSD, XTZUSD, DOGUSD, POLUSD, DATAUSD có **1 lot khác 1 coin** (10 hoặc 100 coin). Với các cặp này, lãi/lỗ = chênh giá × số lot × contract size. Ví dụ lot nhỏ nhất của DOGUSD là 100 lot = 10.000 DOGE. Bot luôn nhân với `trade_contract_size` đọc từ MT5.
