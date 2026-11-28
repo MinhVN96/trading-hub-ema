@@ -336,6 +336,62 @@ Lệnh khớp và đóng ở giá nào (mục 2):
 
 Lãi/lỗ trong các bảng là số tiền thật khi lệnh đóng đúng ở SL hoặc TP. **Spread đã nằm sẵn trong đó**: biểu đồ vẽ theo Bid, nên với lệnh Mua thì Bid trên biểu đồ phải đi xa hơn một khoảng bằng spread mới chạm TP. Dòng "Spread" cho biết bao nhiêu tiền trong lệnh đó là phần trả cho broker.
 
+### Cách tính từng con số
+
+**Ba nguồn dữ liệu:**
+
+| Nguồn | Dữ liệu | Ví dụ BTCUSD |
+|---|---|---|
+| Bạn chọn | Vốn tài khoản; % rủi ro chấp nhận mất mỗi lệnh | 1.000 USD; 1% (giả định, chưa chốt) |
+| Phương pháp vào lệnh (biểu đồ) | Hướng lệnh, Entry, SL, TP | Sell Limit 60.500, SL 61.000, TP 59.500 |
+| MT5 (*Market Watch* → chuột phải vào cặp → *Specification*; Bid/Ask trên bảng giá) | Contract size, lot nhỏ nhất, bước lot, tỉ lệ ký quỹ, swap, Bid/Ask | Contract size 1; lot nhỏ nhất 0,01; bước 0,01; ký quỹ 1:500 = 0,2%; swap Bán 0; Bid 59.687,80, Ask 59.692,80 |
+
+**Mười bước:**
+
+| Bước | Con số | Công thức | BTCUSD |
+|---|---|---|---|
+| 1 | Số tiền rủi ro | vốn × % rủi ro | 1.000 × 1% = **10 USD** |
+| 2 | Khoảng cách SL | \|SL − Entry\| | 61.000 − 60.500 = **500 USD** mỗi BTC |
+| 3 | Lot thô | tiền rủi ro ÷ (khoảng cách SL × contract size) | 10 ÷ (500 × 1) = **0,02** |
+| 4 | Lot đặt lệnh | làm tròn **xuống** theo bước lot; nhỏ hơn lot nhỏ nhất thì bỏ lệnh | 0,02 (≥ 0,01) → **0,02 BTC** |
+| 5 | ① Giá trị lệnh | lot × contract size × Entry | 0,02 × 1 × 60.500 = **1.210 USD** |
+| 6 | ② Ký quỹ | giá trị lệnh × tỉ lệ ký quỹ | 1.210 × 0,2% = **2,42 USD** |
+| 7 | ③ Lỗ khi dính SL | khoảng cách SL × lot × contract size | 500 × 0,02 = **−10 USD** |
+| 8 | Lãi khi chạm TP | \|TP − Entry\| × lot × contract size | 1.000 × 0,02 = **+20 USD** |
+| 9 | Spread | (Ask − Bid) × lot × contract size | 5 × 0,02 = **0,10 USD** |
+| 10 | Swap mỗi đêm | Mua: giá trị lệnh × 20% ÷ 360; Bán: 0 | Lệnh Bán → **0** |
+
+Bước 3 là chỗ quan trọng nhất. Giá chạy từ 60.500 lên 61.000 thì **mỗi 1 BTC** lỗ 500 USD. Bạn chỉ chấp nhận mất 10 USD, nên chỉ được cầm 10 ÷ 500 = 0,02 BTC:
+
+| Lot | Lỗ nếu dính SL | So với 10 USD |
+|---|---|---|
+| 0,01 BTC | 5 USD | Dưới mức, an toàn nhưng phí phạm |
+| **0,02 BTC** | **10 USD** | **Đúng mức** |
+| 0,03 BTC | 15 USD | Vượt |
+
+SL càng xa thì lot càng nhỏ, và ngược lại, nên số tiền mất khi dính SL luôn giữ ở khoảng 10 USD. Đây là lý do khối lượng lệnh **không cố định** mà thay đổi theo từng tín hiệu.
+
+### Đặt lệnh trên MT5
+
+Chỉ thử trên tài khoản demo.
+
+**Máy tính (MT5 desktop):**
+
+1. *Market Watch* → chuột phải vào `BTCUSD` → *New Order* (hoặc phím F9).
+2. *Type*: chọn **Pending Order**. Ô *Type* thứ hai: **Sell Limit**.
+3. *Volume*: `0.02`. *Price*: `60500`. *Stop Loss*: `61000`. *Take Profit*: `59500`. *Expiration*: `GTC` (giữ tới khi tự huỷ).
+4. Bấm **Place**.
+5. Xem trong *Toolbox* → tab *Trade*: lệnh chờ nằm ở phần dưới. Khi khớp, nó thành vị thế với cột *Profit* chạy theo giá, và ô *Margin* ở dòng tổng tăng thêm khoảng 2,42 USD.
+
+**Điện thoại (app MT5):**
+
+1. Tab *Quotes* → chạm `BTCUSD` → *Trade*.
+2. Ô loại lệnh ở trên cùng: đổi từ *Market Execution* sang **Sell Limit**.
+3. Nhập *Volume* 0.02, *Price* 60500, *SL* 61000, *TP* 59500.
+4. Bấm **Place**.
+
+Sau khi lệnh khớp, kiểm lại: ô *Margin* có tăng khoảng 2,42 USD không. Lệnh thử này cũng giúp xác nhận tỉ lệ ký quỹ 1:500 mà tài liệu đang ghi là số MT5 tính trên demo.
+
 ### A. BTCUSD — Sell Limit (tài khoản 1.000 USD)
 
 Giá lúc tính: Bid 59.687,80 · Ask 59.692,80 (spread 5 USD).
