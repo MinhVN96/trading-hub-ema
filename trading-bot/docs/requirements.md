@@ -71,7 +71,24 @@ Nếu số này **vượt 3% vốn** thì bỏ lệnh. Đây là luật bỏ l�
 
 Ví dụ: tín hiệu BTCUSD Buy 60.000, SL 56.500. Lỗ khi dính SL = 0,01 × 3.500 = 35 USD > 30 USD → bỏ lệnh.
 
-"Vốn" ở đây là: **[chờ chốt — vốn ban đầu hay số dư hiện tại]**.
+"Vốn" ở đây là **số lớn hơn giữa vốn ban đầu và số dư hiện tại** (balance lúc có tín hiệu):
+
+```
+mức tối đa = 3% × max(vốn ban đầu, số dư hiện tại)
+```
+
+- Đang thua (số dư thấp hơn vốn ban đầu): dùng vốn ban đầu, mức tối đa giữ nguyên như bảng trên.
+- Đang thắng (số dư cao hơn vốn ban đầu): dùng số dư hiện tại, mức tối đa tăng theo.
+
+Ví dụ tài khoản BTCUSD, lot 0,01:
+
+| Số dư lúc có tín hiệu | Mức tối đa | SL tối đa cách Entry |
+|---|---|---|
+| 700 USD | 3% × 1.000 = 30 USD | 3.000 USD |
+| 1.000 USD | 30 USD | 3.000 USD |
+| 1.300 USD | 3% × 1.300 = 39 USD | 3.900 USD |
+
+Luật này không bao giờ siết lại khi đang thua. Khi thua, các giới hạn bảo vệ là giới hạn lỗ ngày/tuần (mục 5.3) và drawdown 50% (mục 5.5).
 
 ### 5.3 Giới hạn lỗ ngày 7%, tuần 15%
 
