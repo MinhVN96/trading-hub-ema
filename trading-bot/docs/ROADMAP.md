@@ -563,12 +563,12 @@ Claude được commit trên nhánh `feat/*` (chốt 26/11/2026, để dùng Sup
 - [ ] (B+C) Viết `docs/requirements.md`
 
 **Cần chốt:**
-- [ ] Vốn demo giả định; rủi ro tối đa mỗi lệnh (% vốn) — 28/11/2026: vốn demo = vốn live dự định, **300–500 USD mỗi tài khoản**; trước mắt chạy 2 tài khoản demo, đủ vốn mới mở thêm: **BTCUSD 1.000 USD** (tài khoản demo hiện có) và **ETHUSD 500 USD** (tài khoản demo mới, cần tạo). Rủi ro % **để trống**, chốt sau khi có cách đặt SL từ phương pháp vào lệnh (GĐ 1)
-- [ ] Giới hạn lỗ ngày / tuần thì bot tự ngừng
+- [x] Vốn demo giả định; rủi ro tối đa mỗi lệnh (% vốn) — 01/12/2026: chạy thử **3 tài khoản demo**, mỗi tài khoản một cặp, **lot cố định**: BTCUSD 1.000 USD · 0,01 BTC; ETHUSD 500 USD · 0,1 ETH; SOLUSD 500 USD · 3 SOL. Rủi ro tối đa **3% vốn mỗi lệnh**: lỗ khi dính SL (lot × khoảng cách SL) vượt 3% thì bỏ lệnh, tức SL tối đa cách Entry 3.000 USD (BTC), 150 USD (ETH), 5 USD (SOL). Không giới hạn giá trị lệnh
+- [x] Giới hạn lỗ ngày / tuần thì bot tự ngừng — 01/12/2026: **ngày 7%, tuần 15%**, tính riêng từng tài khoản (BTC 70/150 USD; ETH, SOL 35/75 USD). Tính cả lỗ đã đóng lẫn lỗ đang mở so với số dư đầu ngày/tuần; ngày bắt đầu 00:00 giờ máy chủ MT5, tuần bắt đầu thứ Hai. Chạm giới hạn: ngừng mở lệnh mới, lệnh đang mở giữ SL
 - [ ] Số lệnh mở đồng thời tối đa (tổng, theo cặp); có cho hai cặp tương quan cao cùng lúc không — 28/11/2026: mỗi tài khoản một cặp, nên trong một tài khoản không có hai cặp cùng lúc. Còn chốt: số lệnh mở cùng lúc trong một tài khoản; có giới hạn chung giữa các tài khoản không
 - [ ] Thước đo thành công: drawdown tối đa, profit factor, tỉ lệ thắng
 - [ ] Broker, loại tài khoản, đòn bẩy, hedging hay netting
-- [x] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, **6 cặp** BTCUSD, ETHUSD, SOLUSD, BNBUSD, AVXUSD, XRPUSD; bỏ LNKUSD (spread 1,1%) và DOTUSD (7,8%), không thay cặp khác. Cả 6 cặp đã có golden. Mỗi tài khoản một cặp. Ở vốn 300–500 USD, lot nhỏ nhất của BTCUSD, AVXUSD đã rủi ro 1,2–2,2% vốn với SL 1% ([thuat-ngu-cfd.md](thuat-ngu-cfd.md) mục 5). Chạy trước: BTCUSD và ETHUSD (chốt 28/11/2026)
+- [x] Danh sách symbol cụ thể — 28/11/2026: chỉ crypto, **6 cặp** BTCUSD, ETHUSD, SOLUSD, BNBUSD, AVXUSD, XRPUSD; bỏ LNKUSD (spread 1,1%) và DOTUSD (7,8%), không thay cặp khác. Cả 6 cặp đã có golden. Mỗi tài khoản một cặp. Ở vốn 300–500 USD, lot nhỏ nhất của BTCUSD, AVXUSD đã rủi ro 1,2–2,2% vốn với SL 1% ([thuat-ngu-cfd.md](thuat-ngu-cfd.md) mục 5). Chạy thử demo trước: BTCUSD, ETHUSD, SOLUSD (chốt 01/12/2026)
 
 **Điều kiện xong:** `requirements.md` được duyệt; Python kết nối được MT5 demo và in ra số dư.
 - [ ] `requirements.md` được duyệt
