@@ -5,7 +5,7 @@
 // IDM KHÔNG lấy của LuxAlgo mà theo BankTrap (pullback đầu tiên sau BOS).
 // Các module POI / Order Block / SCOB / Inside Bar / Pullback giữ nguyên của Trading Hub 3.
 // Xem Yeu_cau_bo_sung_SMC_LuxAlgo.md — mục #L1, #L2.
-indicator("Trading_Hub_3_v1.1_LuxAlgo", "Trading_Hub_3_v1.1_LuxAlgo", true, calc_bars_count = 4000, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+indicator("Trading_Hub_3_v1.1_LuxAlgo", "Trading_Hub_3_v1.1_LuxAlgo", true, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
 
 //drawing options
 showPOI = input.bool(true, "Show POI", group="POI settings")
