@@ -5,7 +5,7 @@
 // IDM KHÔNG lấy của LuxAlgo mà theo BankTrap (pullback đầu tiên sau BOS).
 // Các module POI / Order Block / SCOB / Inside Bar / Pullback giữ nguyên của Trading Hub 3.
 // Xem Yeu_cau_bo_sung_SMC_LuxAlgo.md — mục #L1, #L2.
-indicator("Trading_Hub_3_v1.1_LuxAlgo", "Trading_Hub_3_v1.1_LuxAlgo", true, max_bars_back = 5000, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
+indicator("Trading_Hub_3_v1.1_LuxAlgo", "Trading_Hub_3_v1.1_LuxAlgo", true, calc_bars_count = 4000, max_labels_count = 500, max_lines_count = 500, max_boxes_count = 500)
 
 //drawing options
 showPOI = input.bool(true, "Show POI", group="POI settings")
@@ -313,6 +313,13 @@ var demandZone = array.new_box(0)
 var supplyZone = array.new_box(0)
 // Co mitigated cua POI. Pine KHONG co box.get_extend() / box.get_bgcolor() nen khong the
 // doc nguoc trang thai tu chinh cai box => bat buoc phai luu song song.
+// Toa do POI luu SONG SONG voi box: doc mang re hon nhieu box.get_*(), ma vong doi POI chay moi nen.
+var demandTop  = array.new_float(0)
+var demandBot  = array.new_float(0)
+var demandLeft = array.new_int(0)
+var supplyTop  = array.new_float(0)
+var supplyBot  = array.new_float(0)
+var supplyLeft = array.new_int(0)
 var demandMit  = array.new_bool(0)
 var supplyMit  = array.new_bool(0)
 
@@ -322,7 +329,7 @@ var ofCTop  = array.new_float(0)
 var ofCBot  = array.new_float(0)
 var ofCBar  = array.new_int(0)
 var ofCBull = array.new_bool(0)
-var ofCAge  = array.new_int(0)
+var ofCBorn = array.new_int(0)   // bar_index luc sinh — tuoi = bar_index - ofCBorn + 1, khoi phai cong moi nen
 // MOC PHA cua ung vien (tai lieu trang 7, "Cach thuc xac dinh BOS hop le", Ghi chu):
 //   neu gia CHUA dong than nen qua bien xa ma chi QUET RAU qua do, thi diem can pha KHONG con
 //   la bien xa nua ma la DIEM CAO NHAT (OF-D) / THAP NHAT (OF-S) cua cay nen quet rau; chi khi
@@ -330,10 +337,28 @@ var ofCAge  = array.new_int(0)
 //   theo diem cuc tri hien tai.
 // `na` = chua co rau nao vuot bien xa => moc van la bien xa.
 // Vung ve ra VAN la [bien giu ; bien xa] — moc nay chi quyet dinh LUC NAO vung duoc xac nhan.
-var ofCRef  = array.new_float(0)
+// Luu thang thanh hai bien: OF-D dung ofCHi lam moc pha, OF-S dung ofCLo; bien con lai la bien giu.
+// Nho vay mot phep array.min/max la biet nen nay co dung den ung vien nao khong.
+var ofCHi   = array.new_float(0)
+var ofCLo   = array.new_float(0)
 // DA XAC NHAN: co box, chay vong doi giong het vung POI.
 var ofZone  = array.new_box(0)
 var ofLbl   = array.new_label(0)
+// Toa do vung — song song ofZone. Bat bien tu luc sinh (chi mep phai cua box thay doi).
+var ofTop   = array.new_float(0)
+var ofBot   = array.new_float(0)
+var ofLft   = array.new_int(0)
+// NGUONG KICH HOAT cua tung vung — song song ofZone. array.max/min la ham goc, re hon vong lap
+// hang chuc lan. Nen nao khong cham nguong nao thi vong doi (A) chac chan khong co viec gi lam.
+//   ofTrD / ofTrS: low <= max(ofTrD) / high >= min(ofTrS)   => co the cham / quet
+//   ofTrU / ofTrL: low >  min(ofTrU) / high <  max(ofTrL)   => co the la nen ROI VUNG dau tien
+// Gia tri trung tinh: +-1e30. Cap nhat bang setOFTrig moi khi trang thai vung doi.
+// Bao cho (D5): tap vung OF vua doi (sinh / xoa / bi cham) => phai hoi lai luat CUU VUNG.
+var ofDirty = array.new_bool(1, true)
+var ofTrD   = array.new_float(0)
+var ofTrS   = array.new_float(0)
+var ofTrU   = array.new_float(0)
+var ofTrL   = array.new_float(0)
 var ofBull  = array.new_bool(0)
 var ofMit   = array.new_bool(0)   // da tung bi cham chua
 var ofTouch = array.new_int(0)    // bar cua LAN CHAM CUOI — mep phai khi vung nghi
@@ -517,7 +542,8 @@ e2eEvt(string kind, string side, float price, int id) =>
              + str.tostring(price, format.mintick) + "|" + str.tostring(id))
 
 logOF(string ev, bool isBull, int id, float lvl) =>
-    e2eEvt("OF " + ev, isBull ? "D" : "S", lvl, id)
+    if e2eLog
+        e2eEvt("OF " + ev, isBull ? "D" : "S", lvl, id)
     if ofDbgLog
         array.push(logBar, time)
         array.push(logEv , ev)
@@ -577,11 +603,7 @@ atrSw = ta.atr(14)
 
 //#region Inside Bar
 isb = motherHigh > high and motherLow < low
-if isb
-    motherHigh := motherHigh
-    motherLow := motherLow
-    motherBar := motherBar
-else
+if not isb
     motherHigh := high
     motherLow := low
     motherBar := time
@@ -629,7 +651,10 @@ addIdm(int xBar, float y, bool isUp) =>
     array.push(idmUpArr , isUp)
     // chặn tràn quota line: thôi theo dõi mốc cũ nhất, nét vẽ vẫn ở lại chart
     if array.size(idmLvlArr) > 20
-        array.shift(idmLnArr), array.shift(idmLbArr)
+        lnOld = array.shift(idmLnArr)
+        lbOld = array.shift(idmLbArr)
+        line.set_x2(lnOld, time)
+        label.set_x(lbOld, textCenter(time, line.get_x1(lnOld)))
         array.shift(idmLvlArr), array.shift(idmUpArr)
 
 // Đánh dấu swing kèm chữ HH / HL / LH / LL. Ba tổ hợp theo 2 toggle, mỗi tổ hợp cần một
@@ -650,21 +675,31 @@ addSwingDot(int xBar, float lvl, string tag, bool isTop) =>
 createBox(left, right, top, bottom, color) =>
     box.new(left=left, right=right, top=top, bottom=bottom, xloc = xloc.bar_time, bgcolor=color, border_color=color, extend = extend.right)
 
-removeZone(zoneArray, mitArray, box zone) =>
-    index = array.indexof(zoneArray, zone)
-    box.delete(zone)
+removeZoneAt(zoneArray, mitArray, topArr, botArr, leftArr, int index) =>
+    box.delete(array.get(zoneArray, index))
     array.remove(zoneArray, index)
     array.remove(mitArray , index)
+    array.remove(topArr   , index)
+    array.remove(botArr   , index)
+    array.remove(leftArr  , index)
+
+pushZone(zoneArray, mitArray, topArr, botArr, leftArr, int l, float t, float b, color col) =>
+    array.push(zoneArray, createBox(l, time, t, b, col))
+    array.push(mitArray , false)
+    array.push(topArr   , t)
+    array.push(botArr   , b)
+    array.push(leftArr  , l)
 
 marginZone(zone) => [box.get_top(zone), box.get_bottom(zone), box.get_left(zone)]
 
 // Gioi han so vung POI moi chieu, DEM RIENG 2 nhom: con song vs da xam.
 // supplyZone/demandZone la 2 mang RIENG nen khong can loc chieu; mang day theo thu tu
 // thoi gian => phan tu dau tien khop nhom chinh la vung CU NHAT cua nhom do.
-trimZoneArr(zoneArray, mitArray, int maxLive, int maxMit) =>
+trimZoneArr(zoneArray, mitArray, topArr, botArr, leftArr, int maxLive, int maxMit) =>
     int nLive = 0
     int nMit  = 0
-    if array.size(zoneArray) > 0
+    // TOI UU: tong so vung chua vuot nguong nao thi khong the co nhom nao vuot => khoi dem.
+    if array.size(zoneArray) > math.min(maxLive, maxMit)
         for i = 0 to array.size(zoneArray) - 1
             if array.get(mitArray, i)
                 nMit  += 1
@@ -674,9 +709,7 @@ trimZoneArr(zoneArray, mitArray, int maxLive, int maxMit) =>
     while (nLive > maxLive or nMit > maxMit) and i2 < array.size(zoneArray)
         bool m = array.get(mitArray, i2)
         if (m and nMit > maxMit) or (not m and nLive > maxLive)
-            box.delete(array.get(zoneArray, i2))
-            array.remove(zoneArray, i2)
-            array.remove(mitArray , i2)
+            removeZoneAt(zoneArray, mitArray, topArr, botArr, leftArr, i2)
             if m
                 nMit  -= 1
             else
@@ -684,14 +717,14 @@ trimZoneArr(zoneArray, mitArray, int maxLive, int maxMit) =>
         else
             i2 += 1
 
-handleZone(zoneArray, mitArray, left, top, bot, color) =>
+handleZone(zoneArray, mitArray, topArr, botArr, leftArr, left, top, bot, color) =>
     _top = top
     _bot = bot
     _left = left
 
-    zone = getNLastValue(zoneArray, 1)
-
-    [topZone, botZone, leftZone] = marginZone(zone)
+    topZone  = getNLastValue(topArr, 1)
+    botZone  = getNLastValue(botArr, 1)
+    leftZone = getNLastValue(leftArr, 1)
     rangeTop = math.abs(_top-topZone)/(topZone-botZone) < mergeRatio
     rangeBot = math.abs(_bot-botZone)/(topZone-botZone) < mergeRatio
 
@@ -700,49 +733,69 @@ handleZone(zoneArray, mitArray, left, top, bot, color) =>
         _top := math.max(_top,topZone)
         _bot := math.min(_bot,botZone)
         _left := leftZone
-        removeZone(zoneArray, mitArray, zone)
+        removeZoneAt(zoneArray, mitArray, topArr, botArr, leftArr, array.size(zoneArray) - 1)
 
     if not (_top <= topZone and _bot >= botZone)
-        array.push(zoneArray, createBox(_left, time, _top, _bot, color))
-        array.push(mitArray , false)
+        pushZone(zoneArray, mitArray, topArr, botArr, leftArr, _left, _top, _bot, color)
 
-processZones(zones, mitArr, isSupply) =>
+processZones(zones, mitArr, topArr, botArr, leftArr, bool isSupply) =>
     if array.size(zones) > 0
-        for i = array.size(zones) - 1 to 0 by 1
-            zone = array.get(zones, i)
-            [topZone, botZone, leftZone] = marginZone(zone)
-
-            //Breaker block zones
-            if isSupply and low < botZone and close > topZone
-                array.push(demandZone, createBox(leftZone, time, topZone, botZone, colorDemand))
-                array.push(demandMit , false)
-            else if not isSupply and high > topZone and close < botZone
-                array.push(supplyZone, createBox(leftZone, time, topZone, botZone, colorSupply))
-                array.push(supplyMit , false)
-            //Mitigated zones
-            else if (isSupply and high >= botZone and high < topZone) or (not isSupply and low <= topZone and low > botZone)
-                box.set_right(zone, time)
-                box.set_extend(zone,extend.none)
-                box.set_bgcolor(zone, colorMitigated)
-                box.set_border_color(zone, colorMitigated)
-                array.set(mitArr, i, true)
+        for i = array.size(zones) - 1 to 0
+            float topZone  = array.get(topArr, i)
+            float botZone  = array.get(botArr, i)
+            // TOI UU: gia chua toi vung => breaker / mitigated / sweep deu khong the xay ra.
+            bool  reached  = isSupply ? high >= botZone : low <= topZone
+            bool  expired  = time - array.get(leftArr, i) > len*maxBarHistory
+            if reached
+                //Breaker block zones
+                if isSupply and low < botZone and close > topZone
+                    pushZone(demandZone, demandMit, demandTop, demandBot, demandLeft, array.get(leftArr, i), topZone, botZone, colorDemand)
+                else if not isSupply and high > topZone and close < botZone
+                    pushZone(supplyZone, supplyMit, supplyTop, supplyBot, supplyLeft, array.get(leftArr, i), topZone, botZone, colorSupply)
+                //Mitigated zones
+                else if isSupply ? high < topZone : low > botZone
+                    zone = array.get(zones, i)
+                    box.set_right(zone, time)
+                    if not array.get(mitArr, i)
+                        box.set_extend(zone,extend.none)
+                        box.set_bgcolor(zone, colorMitigated)
+                        box.set_border_color(zone, colorMitigated)
+                        array.set(mitArr, i, true)
 
             //Delete sweep zones
-            if (time - leftZone > len*maxBarHistory) or (isSupply and high >= topZone) or (not isSupply and low <= botZone)
-                removeZone(zones, mitArr, zone)
+            if expired or (reached and (isSupply ? high >= topZone : low <= botZone))
+                removeZoneAt(zones, mitArr, topArr, botArr, leftArr, i)
 
-scob(zones, isSupply) =>
-    [topZone, botZone, leftZone] = marginZone(getNLastValue(zones, 1))
-
-    if not isb[1]
-        if not isSupply and low[1] < low[2] and low[1] < low and close > high[1] and low[1] < topZone and low[1] > botZone
-            scobUp
-        else if isSupply and high[1] > high[2] and high[1] > high and close < low[1] and high[1] < topZone and high[1] > botZone
-            scobDn
-        else
-            na
+scob(topArr, botArr, isSupply) =>
+    // TOI UU: thu mau nen truoc (hiem khi khop), khop roi moi doc vung.
+    color res = na
+    if isSupply ? close < low[1] : close > high[1]
+        if not isb[1]
+            if isSupply ? (high[1] > high[2] and high[1] > high) : (low[1] < low[2] and low[1] < low)
+                topZone = getNLastValue(topArr, 1)
+                botZone = getNLastValue(botArr, 1)
+                if isSupply and high[1] < topZone and high[1] > botZone
+                    res := scobDn
+                if not isSupply and low[1] < topZone and low[1] > botZone
+                    res := scobUp
+    res
 
 // ===== HAM ORDER FLOW ======================================================
+// Dat lai nguong kich hoat cua vung i theo trang thai hien tai cua no.
+//   chua roi vung : cho quet bien giu, hoac cho nen nam tron ben ngoai
+//   da roi        : cho cham bien gan
+//   da tieu han   : chi con cho quet bien giu
+setOFTrig(int i) =>
+    float t = array.get(ofTop, i)
+    float b = array.get(ofBot, i)
+    bool bl = array.get(ofBull, i)
+    bool lf = array.get(ofLeft, i)
+    bool waitTouch = lf and not (array.get(ofMit, i) and array.get(ofBody, i))
+    array.set(ofTrD, i, bl ? (waitTouch ? t : b) : -1e30)
+    array.set(ofTrS, i, bl ? 1e30 : (waitTouch ? b : t))
+    array.set(ofTrU, i, bl and not lf ? t : 1e30)
+    array.set(ofTrL, i, not bl and not lf ? b : -1e30)
+
 // Pivot CUNG LOAI gan nhat hinh thanh TRUOC refBar (muon cua EMA_v1).
 findPivotBefore(arrVal, arrBar, int refBar) =>
     float v = na
@@ -767,7 +820,9 @@ dbgOk(bool isBull, string why) =>
 // Bia mo nay danh cho vung DA VE roi moi bi xoa — khac han bia mo cua UNG VIEN (mau cam).
 removeOF(int i, string why) =>
     if dbgOk(array.get(ofBull, i), why)
-        [t, b, l] = marginZone(array.get(ofZone, i))
+        float t = array.get(ofTop, i)
+        float b = array.get(ofBot, i)
+        int l = array.get(ofLft, i)
         bool bl = array.get(ofBull, i)
         label.new(l, bl ? b : t, (bl ? "D!" : "S!") + why, xloc.bar_time,
              color = transp, textcolor = color.red,
@@ -775,7 +830,9 @@ removeOF(int i, string why) =>
     // Ghi nhat ky TRUOC khi rut khoi mang — rut xong thi khong con doc lai duoc gi.
     // ofId la mang DEBUG: neu mot ban sua sau nay quen day vao thi no se ngan hon ofZone.
     // Phai kiem tra kich thuoc, tuyet doi khong de mot loi debug lam sap ca indicator.
-    [tL, bL, lL] = marginZone(array.get(ofZone, i))
+    float tL = array.get(ofTop, i)
+    float bL = array.get(ofBot, i)
+    int lL = array.get(ofLft, i)
     bool blL = array.get(ofBull, i)
     int  idL = 0
     if i < array.size(ofId)
@@ -783,7 +840,15 @@ removeOF(int i, string why) =>
     logOF("xoa " + why, blL, idL, blL ? bL : tL)
     box.delete(array.get(ofZone, i))
     label.delete(array.get(ofLbl, i))
+    array.set(ofDirty, 0, true)
     array.remove(ofZone , i)
+    array.remove(ofTop  , i)
+    array.remove(ofBot  , i)
+    array.remove(ofLft  , i)
+    array.remove(ofTrD  , i)
+    array.remove(ofTrS  , i)
+    array.remove(ofTrU  , i)
+    array.remove(ofTrL  , i)
     array.remove(ofLbl  , i)
     array.remove(ofBull , i)
     array.remove(ofMit  , i)
@@ -915,19 +980,20 @@ ofNestVerdict(float top, float bot, bool isBull, int leftBar) =>
     if array.size(ofZone) > 0
         for i = 0 to array.size(ofZone) - 1
             if array.get(ofBull, i) == isBull
-                [t, b, l] = marginZone(array.get(ofZone, i))
-                int cf = l
-                if i < array.size(ofConfBar)
-                    cf := array.get(ofConfBar, i)
+                float t = array.get(ofTop, i)
+                float b = array.get(ofBot, i)
+                int l = array.get(ofLft, i)
                 // ung vien nam TRON trong mot vung co chan hoi som hon
-                if l < leftBar and top <= t and bot >= b
-                    if atShrinkEdge(top, bot, isBull, t, b)
-                        shrink := true      // dung o cuc tri => la ban THU HEP cua vung do
-                    else if cf < leftBar
-                        killN := true       // nam giua => hai OF rieng biet, dieu kien #2
+                if l < leftBar
+                    if top <= t and bot >= b
+                        if atShrinkEdge(top, bot, isBull, t, b)
+                            shrink := true      // dung o cuc tri => la ban THU HEP cua vung do
+                        else if array.get(ofConfBar, i) < leftBar
+                            killN := true       // nam giua => hai OF rieng biet, dieu kien #2
                 // ung vien NUOT mot vung co chan hoi muon hon => ung vien la ban rong
-                if l > leftBar and t <= top and b >= bot
-                    killT := true
+                else if l > leftBar
+                    if t <= top and b >= bot
+                        killT := true
     shrink ? 3 : killN ? 1 : killT ? 2 : 0
 
 // Don cac vung RONG ma ung vien vua thu hep lai. Goi NGAY SAU khi ung vien da duoc ve,
@@ -937,7 +1003,9 @@ shrinkWideOF(float top, float bot, bool isBull, int leftBar) =>
     if array.size(ofZone) > 1
         for i = array.size(ofZone) - 2 to 0
             if array.get(ofBull, i) == isBull
-                [t, b, l] = marginZone(array.get(ofZone, i))
+                float t = array.get(ofTop, i)
+                float b = array.get(ofBot, i)
+                int l = array.get(ofLft, i)
                 if l < leftBar and top <= t and bot >= b and atShrinkEdge(top, bot, isBull, t, b)
                     bumpStat(9, isBull)
                     removeOF(i, "W")
@@ -1000,19 +1068,18 @@ htfHasLiveInner(float zt, float zb, bool zbl, int mitBar) =>
     bool found = false
     if array.size(ofZone) > 0
         for i = 0 to array.size(ofZone) - 1
-            if not found and not array.get(ofMit, i) and array.get(ofBull, i) == zbl
+            if array.get(ofBull, i) == zbl and not array.get(ofMit, i)
                 // BO LOC THOI DIEM — OF khung nho phai DA TON TAI TRUOC khi vung khung lon
                 // bi khai thac. Doc `ofConfBar` (nen XAC NHAN) chu khong doc mep trai: mep
                 // trai la nen chan hoi, con vung chi thuc su ton tai tu luc xac nhan.
-                int cf = 0
-                if i < array.size(ofConfBar)
-                    cf := array.get(ofConfBar, i)
-                if cf < mitBar
-                    [ot, ob, ol] = marginZone(array.get(ofZone, i))
+                if array.get(ofConfBar, i) < mitBar
+                    float ot = array.get(ofTop, i)
+                    float ob = array.get(ofBot, i)
                     bool inside = ot <= zt and ob >= zb
                     bool edgeOk = zbl ? (ot > zt and ob < zt and ob >= zb) : (ob < zb and ot > zb and ot <= zt)
                     if inside or edgeOk
                         found := true
+                        break
     found
 
 // Ban sao cua `ofNestVerdict`, doc mang cua khung lon. Dung chung `atShrinkEdge` nen it nhat
@@ -1081,8 +1148,9 @@ addOFCand(int left, float top, float bot, bool isBull) =>
         array.push(ofCBot , bot)
         array.push(ofCBar , left)
         array.push(ofCBull, isBull)
-        array.push(ofCAge , 0)
-        array.push(ofCRef , na)
+        array.push(ofCBorn, bar_index)
+        array.push(ofCHi  , top)
+        array.push(ofCLo  , bot)
         // HOP MA (debug): ung vien chua phai OF nen ve vien DUT va mo hon vung that.
         // Khong bat debug thi van PHAI push `na` de hai mang nay chay song song voi ofCTop —
         // lech mot phan tu la moi thu ben duoi tro chi nham ung vien.
@@ -1108,7 +1176,9 @@ invalidateOFByPivot(bool isHighPivot, float p) =>
     if ofInvalidPivot and array.size(ofZone) > 0
         for i = array.size(ofZone) - 1 to 0
             if not array.get(ofMit, i)
-                [t, b, l] = marginZone(array.get(ofZone, i))
+                float t = array.get(ofTop, i)
+                float b = array.get(ofBot, i)
+                int l = array.get(ofLft, i)
                 bool isBull = array.get(ofBull, i)
                 if (isHighPivot and not isBull and t < p) or (not isHighPivot and isBull and b > p)
                     bumpStat(2, isBull)
@@ -1198,10 +1268,12 @@ if high < top and low <= bot //downtrend
     prevMnStrc := MN_NA
     mnStrc := MN_DN
 
-trimArr(puHigh)
-trimArr(puHBar)
-trimArr(puLow)
-trimArr(puLBar)
+if array.size(puHigh) > maxPbHistory
+    array.shift(puHigh)
+    array.shift(puHBar)
+if array.size(puLow) > maxPbHistory
+    array.shift(puLow)
+    array.shift(puLBar)
 //#endregion
 
 //#region ===== ENGINE CẤU TRÚC — LUXALGO =====================================
@@ -1253,10 +1325,7 @@ var int lastIdmDnBar = na
 // và mốc đúng ban đầu biến mất. Mốc đã đặt sẽ nằm lại trên chart tới khi giá quay về quét.
 
 // pullback gần nhất trong hàng đợi — nguồn duy nhất để neo IDM
-lastPbLo    = getNLastValue(puLow , 1)
-lastPbLoBar = getNLastValue(puLBar, 1)
-lastPbHi    = getNLastValue(puHigh, 1)
-lastPbHiBar = getNLastValue(puHBar, 1)
+// (chi doc khi co BOS — xem hai khoi ben duoi)
 
 //--- Cập nhật mốc CHoCH khi có swing mới ------------------------------------
 // Tên nhãn theo LuxAlgo SMC (getCurrentStructure): so với swing CÙNG LOẠI liền trước.
@@ -1282,14 +1351,19 @@ if array.size(idmLvlArr) > 0
     for i = array.size(idmLvlArr) - 1 to 0
         lvl  = array.get(idmLvlArr, i)
         isUp = array.get(idmUpArr , i)
-        ln   = array.get(idmLnArr , i)
-        lb   = array.get(idmLbArr , i)
         if (isUp ? low < lvl : high > lvl)
+            ln = array.get(idmLnArr, i)
+            lb = array.get(idmLbArr, i)
+            // Net ve dung lai o nen NGAY TRUOC nen quet.
+            line.set_x2(ln, time[1])
+            label.set_x(lb, textCenter(time[1], line.get_x1(ln)))
             array.remove(idmLnArr , i)
             array.remove(idmLbArr , i)
             array.remove(idmLvlArr, i)
             array.remove(idmUpArr , i)
-        else
+        else if barstate.islast
+            ln = array.get(idmLnArr, i)
+            lb = array.get(idmLbArr, i)
             line.set_x2(ln, time)
             label.set_x(lb, textCenter(time, line.get_x1(ln)))
 
@@ -1308,6 +1382,8 @@ if not na(chTop) and close > chTop and not topCrossed
     os := 1
     // Chỉ BOS mới sinh IDM (CHoCH thì không) — nến đóng BOS mới quay lại tìm PB đầu tiên.
     // Chỉ tạo nếu neo vào pullback KHÁC lần trước, nếu không sẽ có 2 chữ IDM chồng chỗ.
+    lastPbLo    = getNLastValue(puLow , 1)
+    lastPbLoBar = getNLastValue(puLBar, 1)
     if txt == BOS_TEXT and showIDM and not na(lastPbLoBar) and (na(lastIdmUpBar) or lastPbLoBar != lastIdmUpBar)
         addIdm(lastPbLoBar, lastPbLo, true)
         lastIdmUpBar := lastPbLoBar
@@ -1319,6 +1395,8 @@ if not na(chBtm) and close < chBtm and not btmCrossed
         drawStrc(txt, chBtmBar, chBtm, false)
     btmCrossed := true
     os := 0
+    lastPbHi    = getNLastValue(puHigh, 1)
+    lastPbHiBar = getNLastValue(puHBar, 1)
     if txt == BOS_TEXT and showIDM and not na(lastPbHiBar) and (na(lastIdmDnBar) or lastPbHiBar != lastIdmDnBar)
         addIdm(lastPbHiBar, lastPbHi, false)
         lastIdmDnBar := lastPbHiBar
@@ -1368,7 +1446,7 @@ if showPOI
             isSweepOBS := true
     else
         if low_MOBS > high[1]
-            handleZone(supplyZone, supplyMit, current_OBS, high_MOBS, low_MOBS, colorSupply)
+            handleZone(supplyZone, supplyMit, supplyTop, supplyBot, supplyLeft, current_OBS, high_MOBS, low_MOBS, colorSupply)
             isSweepOBS := false
         else
             if poi_type == "Mother Bar" and isb[2]
@@ -1388,7 +1466,7 @@ if showPOI
             isSweepOBD := true
     else
         if high_MOBD < low[1]
-            handleZone(demandZone, demandMit, current_OBD, high_MOBD, low_MOBD, colorDemand)
+            handleZone(demandZone, demandMit, demandTop, demandBot, demandLeft, current_OBD, high_MOBD, low_MOBD, colorDemand)
             isSweepOBD := false
         else
             if poi_type == "Mother Bar" and isb[2]
@@ -1402,83 +1480,102 @@ if showPOI
 //#endregion
 
 //#region run function
-barcolor(showSCOB ? scob(supplyZone, true) : na, -1)
-barcolor(showSCOB ? scob(demandZone, false) : na, -1)
-processZones(supplyZone, supplyMit, true)
-processZones(demandZone, demandMit, false)
+// Hai mau nen loai tru nhau (dong duoi day / tren dinh nen truoc) => mot barcolor la du.
+color scobCol = na
+if showSCOB
+    if close < low[1]
+        scobCol := scob(supplyTop, supplyBot, true)
+    else if close > high[1]
+        scobCol := scob(demandTop, demandBot, false)
+barcolor(scobCol, -1)
+// TOI UU: chi goi khi nen nay cham vung nao do, hoac co vung qua tuoi (array.min/max la ham goc, re).
+if array.size(supplyZone) > 0
+    if high >= array.min(supplyBot) or time - array.min(supplyLeft) > len*maxBarHistory
+        processZones(supplyZone, supplyMit, supplyTop, supplyBot, supplyLeft, true)
+if array.size(demandZone) > 0
+    if low <= array.max(demandTop) or time - array.min(demandLeft) > len*maxBarHistory
+        processZones(demandZone, demandMit, demandTop, demandBot, demandLeft, false)
 // Cat bot SAU khi processZones da cap nhat co mitigated cua nen nay.
-trimZoneArr(supplyZone, supplyMit, maxPOIShow, maxPOIMit)
-trimZoneArr(demandZone, demandMit, maxPOIShow, maxPOIMit)
+if array.size(supplyZone) > math.min(maxPOIShow, maxPOIMit)
+    trimZoneArr(supplyZone, supplyMit, supplyTop, supplyBot, supplyLeft, maxPOIShow, maxPOIMit)
+if array.size(demandZone) > math.min(maxPOIShow, maxPOIMit)
+    trimZoneArr(demandZone, demandMit, demandTop, demandBot, demandLeft, maxPOIShow, maxPOIMit)
 
 // ===== ORDER FLOW =========================================================
 // (A) VONG DOI — chay TRUOC khoi xac nhan de vung vua sinh khong bi cham mitigated
 //     ngay tren chinh nen xac nhan no. Cach xu ly copy nguyen tu processZones cua POI:
 //     xuyen han bien giu -> XOA; gia quay lai cham vao trong -> XAM + ngung keo dai.
+bool ofScan = false
 if array.size(ofZone) > 0
+    ofScan := ofDbgTip or low <= array.max(ofTrD) or high >= array.min(ofTrS) or low > array.min(ofTrU) or high < array.max(ofTrL) or time - array.min(ofLft) > len * maxBarHistory
+if ofScan
+    bool  ofAll = ofDbgTip or time - array.min(ofLft) > len * maxBarHistory
+    float swDn = ofSweepClose ? close : low
+    float swUp = ofSweepClose ? close : high
     for i = array.size(ofZone) - 1 to 0
-        [t, b, l] = marginZone(array.get(ofZone, i))
-        bool bl = array.get(ofBull, i)
-        // `ofSweepClose` doi RAU thanh GIA DONG CUA o ca ba cho dung chung luat nay.
-        float swDn = ofSweepClose ? close : low
-        float swUp = ofSweepClose ? close : high
-        if (time - l > len * maxBarHistory) or (bl and swDn < b) or (not bl and swUp > t)
-            // QUET qua bien giu => vung chet han, xoa. Dung RAU nen chu khong doi dong nen,
-            // giong het luat "Delete sweep zones" cua POI.
-            // OF-D: rau thung DAY vung.  OF-S: rau vuot DINH vung.
-            bumpStat(5, bl)
-            removeOF(i, "Q")
-        else
-            // KHAI THAC = ROI HAN KHOI VUNG ROI QUAY LAI. Tai lieu trang 26 noi dung trinh tu:
-            // "sau khi gia giam xuong KHOI OF1 VA DI LEN KHAI THAC OF1 roi lai tiep tuc xu huong".
-            // Ban truoc chi can MOT cay nen co bien do cham vao vung la danh dau da khai thac —
-            // ke ca nhung nen ngay sau khi ve, luc gia con dang roi di. Hau qua: vung nao cung
-            // thanh xam gan nhu ngay lap tuc, va co song/xam mat sach y nghia.
-            // Gio phai qua HAI buoc: (1) co mot cay nen nam TRON ben ngoai vung  (2) sau do quay lai cham.
+        // Loc nhanh: nen nay khong cham nguong nao cua vung i => khong co viec gi lam.
+        bool hit = ofAll
+        if not hit
+            hit := array.get(ofBull, i) ? (low <= array.get(ofTrD, i) or low > array.get(ofTrU, i)) : (high >= array.get(ofTrS, i) or high < array.get(ofTrL, i))
+        if hit
+            float t = array.get(ofTop, i)
+            float b = array.get(ofBot, i)
+            int l = array.get(ofLft, i)
+            bool bl = array.get(ofBull, i)
+            // `ofSweepClose` doi RAU thanh GIA DONG CUA o ca ba cho dung chung luat nay.
+            // TOI UU: nen nam TRON ngoai vung (away) thi chac chan khong quet duoc bien giu.
             bool away = bl ? low > t : high < b
-            bool leftYet = false
-            if i < array.size(ofLeft)
-                leftYet := array.get(ofLeft, i)
-            // Ghi cuc tri ngay tu nen `away` DAU TIEN. Phai dat TRUOC chuoi if/else ben duoi
-            // vi hai nhanh do loai tru nhau, nhet vao trong thi se bo sot mot nua so nen.
-            if (away or leftYet) and i < array.size(ofExtr)
-                float exOld = array.get(ofExtr, i)
-                float exNow = bl ? low : high
-                array.set(ofExtr, i, na(exOld) ? exNow : (bl ? math.min(exOld, exNow) : math.max(exOld, exNow)))
-            int e2eId = i < array.size(ofId) ? array.get(ofId, i) : 0
-            if away
-                if not leftYet
-                    e2eEvt("OF roi vung", bl ? "D" : "S", bl ? t : b, e2eId)
-                if i < array.size(ofLeft)
-                    array.set(ofLeft, i, true)
-            else if leftYet and high >= b and low <= t
-                if not array.get(ofMit, i)
-                    e2eEvt("OF khai thac", bl ? "D" : "S", bl ? t : b, e2eId)
-                // HAI MUC DO KHAI THAC, CO Y TACH RIENG — moi thu nuoi mot thu khac:
-                //
-                //  (1) CHAM  — rau cham vao la du. Dieu khien MAU: vung chuyen XAM ngay.
-                //      Gia da mo duong vao vung roi, no khong con "nguyen ven" nua.
-                //
-                //  (2) THAN NEN trong vung — gia DONG CUA hoac MO CUA nam trong [day, dinh].
-                //      Dieu khien MEP PHAI: hop dung lai tai day, va dung o LAN DAU TIEN.
-                //      Ly do tach ra: rau chi QUET qua vung trong giay lat, con than nen moi
-                //      la gia that su da giao dich BEN TRONG vung. Chi bi rau quet thi vung
-                //      van con dang cho, nen mep phai phai di tiep toi nen hien tai.
-                //
-                //      CHI AP DUNG TU TREN 1H. O khung <= 1H thi `ofWickEnds` cho buoc (2)
-                //      trung voi buoc (1): rau cham la xam va chot mep phai cung mot luc.
-                //      Xem chu thich o cho khai bao `ofWickEnds`.
-                array.set(ofMit, i, true)
-                // `ofWickEnds` lam tat buoc cho than nen o khung <= 1H: vua cham la chot.
-                bool bodyIn = ofWickEnds or (close <= t and close >= b) or (open <= t and open >= b)
-                bool bodyYet = false
-                if i < array.size(ofBody)
-                    bodyYet := array.get(ofBody, i)
-                if bodyIn and not bodyYet
+            if (time - l > len * maxBarHistory) or (not away and (bl ? swDn < b : swUp > t))
+                // QUET qua bien giu => vung chet han, xoa. Dung RAU nen chu khong doi dong nen,
+                // giong het luat "Delete sweep zones" cua POI.
+                // OF-D: rau thung DAY vung.  OF-S: rau vuot DINH vung.
+                bumpStat(5, bl)
+                removeOF(i, "Q")
+            else
+                // KHAI THAC = ROI HAN KHOI VUNG ROI QUAY LAI (BankTrap trang 26). HAI buoc:
+                // (1) co mot cay nen nam TRON ben ngoai vung  (2) sau do quay lai cham.
+                bool leftYet = array.get(ofLeft, i)
+                // Cuc tri chi phuc vu tooltip debug.
+                if ofDbgTip and (away or leftYet)
+                    float exOld = array.get(ofExtr, i)
+                    float exNow = bl ? low : high
+                    array.set(ofExtr, i, na(exOld) ? exNow : (bl ? math.min(exOld, exNow) : math.max(exOld, exNow)))
+                if away
+                    if not leftYet
+                        e2eEvt("OF roi vung", bl ? "D" : "S", bl ? t : b, array.get(ofId, i))
+                        array.set(ofLeft, i, true)
+                        setOFTrig(i)
+                else if leftYet and high >= b and low <= t
+                    if not array.get(ofMit, i)
+                        e2eEvt("OF khai thac", bl ? "D" : "S", bl ? t : b, array.get(ofId, i))
+                    // HAI MUC DO KHAI THAC, CO Y TACH RIENG — moi thu nuoi mot thu khac:
+                    //
+                    //  (1) CHAM  — rau cham vao la du. Dieu khien MAU: vung chuyen XAM ngay.
+                    //      Gia da mo duong vao vung roi, no khong con "nguyen ven" nua.
+                    //
+                    //  (2) THAN NEN trong vung — gia DONG CUA hoac MO CUA nam trong [day, dinh].
+                    //      Dieu khien MEP PHAI: hop dung lai tai day, va dung o LAN DAU TIEN.
+                    //      Ly do tach ra: rau chi QUET qua vung trong giay lat, con than nen moi
+                    //      la gia that su da giao dich BEN TRONG vung. Chi bi rau quet thi vung
+                    //      van con dang cho, nen mep phai phai di tiep toi nen hien tai.
+                    //
+                    //      CHI AP DUNG TU TREN 1H. O khung <= 1H thi `ofWickEnds` cho buoc (2)
+                    //      trung voi buoc (1): rau cham la xam va chot mep phai cung mot luc.
+                    //      Xem chu thich o cho khai bao `ofWickEnds`.
+                    array.set(ofMit, i, true)
+                    array.set(ofDirty, 0, true)
+                    // `ofWickEnds` lam tat buoc cho than nen o khung <= 1H: vua cham la chot.
+                    bool bodyIn = ofWickEnds or (close <= t and close >= b) or (open <= t and open >= b)
+                    bool bodyYet = false
                     if i < array.size(ofBody)
-                        array.set(ofBody, i, true)
-                    // Chot MOT LAN roi thoi — day la moc "lan khai thac dau tien", khong phai
-                    // lan cham gan nhat. Dieu kien `not bodyYet` o tren lo viec do.
-                    array.set(ofTouch, i, time)
+                        bodyYet := array.get(ofBody, i)
+                    if bodyIn and not bodyYet
+                        if i < array.size(ofBody)
+                            array.set(ofBody, i, true)
+                        // Chot MOT LAN roi thoi — day la moc "lan khai thac dau tien", khong phai
+                        // lan cham gan nhat. Dieu kien `not bodyYet` o tren lo viec do.
+                        array.set(ofTouch, i, time)
+                    setOFTrig(i)
 
 // (A2) DA BI XOA. No tung tim "vung TUYEN DAU" moi chieu — vung co dinh cao nhat (OF-D) /
 //      day thap nhat (OF-S) — roi cho rieng vung do GIU MAU du da bi khai thac, voi ly do
@@ -1624,16 +1721,18 @@ if barstate.islast and array.size(ofZone) > 0
                        : "\nmep phai: van keo dai, vung CHUA bi cham lan nao"))
 
 // (B) UNG VIEN -> OF THAT. Dieu kien #1: DONG NEN vuot bien xa. Qua han thi huy.
+bool ofCScan = false
 if showOF and array.size(ofCTop) > 0
+    ofCScan := high > array.min(ofCHi) or low < array.max(ofCLo) or bar_index - array.min(ofCBorn) >= ofConfirmBars
+if ofCScan
     for i = array.size(ofCTop) - 1 to 0
         float ct = array.get(ofCTop, i)
         float cb = array.get(ofCBot, i)
         bool  cl = array.get(ofCBull, i)
-        int   ag = array.get(ofCAge, i) + 1
+        int   ag = bar_index - array.get(ofCBorn, i) + 1
         int   cid = 0
         if i < array.size(ofCId)
             cid := array.get(ofCId, i)
-        array.set(ofCAge, i, ag)
         // Tai lieu, muc "OF khong hop le": trong xu huong giam, neu TRUOC khi pha day ma
         // gia lai pha dinh truoc thi day KHONG phai OF. Doi xung cho chieu tang.
         //
@@ -1644,17 +1743,14 @@ if showOF and array.size(ofCTop) > 0
         // Moc pha = bien xa, HOAC cuc tri cua cac nen da quet rau qua bien xa ma chua dong
         // than qua (trang 7). Doc moc CU truoc roi moi cap nhat bang nen nay — rau cua chinh
         // cay nen dang xet khong duoc tu nang moc cua no.
-        float swRef = na
-        if i < array.size(ofCRef)
-            swRef := array.get(ofCRef, i)
-        float brkLv = cl ? (na(swRef) ? ct : math.max(ct, swRef)) : (na(swRef) ? cb : math.min(cb, swRef))
+        float brkLv = cl ? array.get(ofCHi, i) : array.get(ofCLo, i)
         bool  confirmed = cl ? close > brkLv : close < brkLv
         bool  wrongWay  = cl ? (ofSweepClose ? close : low) < cb : (ofSweepClose ? close : high) > ct
-        if not confirmed and i < array.size(ofCRef)
+        if not confirmed
             if cl and high > brkLv
-                array.set(ofCRef, i, high)
+                array.set(ofCHi, i, high)
             else if not cl and low < brkLv
-                array.set(ofCRef, i, low)
+                array.set(ofCLo, i, low)
         if confirmed or wrongWay or ag > ofConfirmBars
             // RAU THANG DONG NEN khi ca hai xay ra TREN CUNG MOT CAY NEN.
             // Truoc day `confirmed` thang => mot cay nen do lon vua rau vuot DINH nhip hoi
@@ -1684,6 +1780,9 @@ if showOF and array.size(ofCTop) > 0
             if ok
                 color colOF = cl ? colorOFBull : colorOFBear
                 array.push(ofZone, createBox(array.get(ofCBar, i), time, ct, cb, colOF))
+                array.push(ofTop, ct)
+                array.push(ofBot, cb)
+                array.push(ofLft, array.get(ofCBar, i))
                 array.push(ofLbl , label.new(array.get(ofCBar, i), cl ? cb : ct, cl ? OFD_TEXT : OFS_TEXT, xloc.bar_time,
                      color = transp, textcolor = ofLabelOn ? color.white : na,
                      style = cl ? label.style_label_up : label.style_label_down, size = ofLblSize))
@@ -1699,6 +1798,12 @@ if showOF and array.size(ofCTop) > 0
                 array.push(ofLeft   , cl ? low > ct : high < cb)
                 array.push(ofBody   , false)
                 array.push(ofExtr   , na)
+                array.set(ofDirty, 0, true)
+                array.push(ofTrD, na)
+                array.push(ofTrS, na)
+                array.push(ofTrU, na)
+                array.push(ofTrL, na)
+                setOFTrig(array.size(ofZone) - 1)
                 logOF("ve box", cl, cid, cl ? ct : cb)
                 // THU HEP: ung vien nay dung o cuc tri cua mot/nhieu vung rong bao ngoai
                 // => no la ban (b) cua chung. Ve xong roi moi don, de vung rong kip de lai bia mo.
@@ -1731,9 +1836,9 @@ if showOF and array.size(ofCTop) > 0
             array.remove(ofCBot , i)
             array.remove(ofCBar , i)
             array.remove(ofCBull, i)
-            array.remove(ofCAge , i)
-            if i < array.size(ofCRef)
-                array.remove(ofCRef , i)
+            array.remove(ofCBorn, i)
+            array.remove(ofCHi  , i)
+            array.remove(ofCLo  , i)
 
 // (B2) HOP MA cua ung vien — keo dai mep phai va dem nguoc so nen con lai.
 //      Chay SAU (B) nen cac ung vien vua chet da bi don di, va so nen con lai la so DUNG
@@ -1747,7 +1852,7 @@ if ofDbgGhost and array.size(ofCBox) > 0
             label gl = array.get(ofCLbl, i)
             if not na(gl)
                 bool cbl = array.get(ofCBull, i)
-                int  rem = ofConfirmBars - array.get(ofCAge, i)
+                int  rem = ofConfirmBars - (bar_index - array.get(ofCBorn, i) + 1)
                 label.set_text(gl, "?" + (cbl ? "D" : "S") + "#"
                      + str.tostring(array.get(ofCId, i)) + " con " + str.tostring(rem))
 
@@ -1983,33 +2088,37 @@ if newH
 if htfActive and array.size(hzTop) > 0
     // Buoc 1 — tra loi cau hoi (1) cho tung ho so. Tach rieng mot vong vi buoc 2 can biet
     // TOAN BO ket qua moi xep hang duoc: khong the vua duyet vua xep.
-    array.clear(hzLive)
-    for i = 0 to array.size(hzTop) - 1
-        bool alive = false
-        // Da chot chet thi khong hoi lai nua — day la cai lam cho phep thu nay MOT CHIEU.
-        if not array.get(hzDead, i)
-            alive := not array.get(hzMit, i)
-            if not alive
-                alive := htfHasLiveInner(array.get(hzTop, i), array.get(hzBot, i), array.get(hzBull, i), array.get(hzMitBar, i))
-                if alive
-                    // Ghi nhan: vung nay DA TUNG co hang. Tu gio tro di no moi du tu cach
-                    // de "tieu het" theo dung nghia.
-                    array.set(hzSeen, i, true)
-                else if array.get(hzSeen, i)
-                    // TUNG co, GIO het => dung nghia "cac OF 15m ben trong cung bi khai thac
-                    // het". Chot chet vinh vien, OF khung nho moi sinh ra sau nay khong cuu lai.
-                    array.set(hzDead, i, true)
-                // Con lai: `hzMit` da bat nhung CHUA TUNG co OF khung nho nao con nguyen ben
-                // trong. KHONG chot chet — chi tam an. Day la cho sua bug "vung 4H bien mat
-                // trong khi ben trong no van con OF 15m song".
-                //
-                // Vi sao tap lai rong dung luc do: (D1) chi chay khi mot nen KHUNG LON vua
-                // DONG, nen no phat hien "da bi khai thac" o CUOI nhip, sau khi ca 16 nen 15m
-                // cua cay nen 4H do da chay xong. Trong 16 nen ay gia da lia qua phan tren cua
-                // vung va lam XAM cac OF 15m nam o do. Den luc (D5) hoi thi dung cai khoanh
-                // khac tap rong nhat cua ca qua trinh — roi chot chet vinh vien tai chinh do.
-                // Vai nen sau gia tao OF 15m moi ngay trong vung, nhung cua da dong.
-        array.push(hzLive, alive)
+    // TOI UU: ket qua chi phu thuoc tap vung OF va ho so khung lon => khong doi thi giu nguyen.
+    bool hzRecalc = newH or array.get(ofDirty, 0)
+    array.set(ofDirty, 0, false)
+    if hzRecalc
+        array.clear(hzLive)
+        for i = 0 to array.size(hzTop) - 1
+            bool alive = false
+            // Da chot chet thi khong hoi lai nua — day la cai lam cho phep thu nay MOT CHIEU.
+            if not array.get(hzDead, i)
+                alive := not array.get(hzMit, i)
+                if not alive
+                    alive := htfHasLiveInner(array.get(hzTop, i), array.get(hzBot, i), array.get(hzBull, i), array.get(hzMitBar, i))
+                    if alive
+                        // Ghi nhan: vung nay DA TUNG co hang. Tu gio tro di no moi du tu cach
+                        // de "tieu het" theo dung nghia.
+                        array.set(hzSeen, i, true)
+                    else if array.get(hzSeen, i)
+                        // TUNG co, GIO het => dung nghia "cac OF 15m ben trong cung bi khai thac
+                        // het". Chot chet vinh vien, OF khung nho moi sinh ra sau nay khong cuu lai.
+                        array.set(hzDead, i, true)
+                    // Con lai: `hzMit` da bat nhung CHUA TUNG co OF khung nho nao con nguyen ben
+                    // trong. KHONG chot chet — chi tam an. Day la cho sua bug "vung 4H bien mat
+                    // trong khi ben trong no van con OF 15m song".
+                    //
+                    // Vi sao tap lai rong dung luc do: (D1) chi chay khi mot nen KHUNG LON vua
+                    // DONG, nen no phat hien "da bi khai thac" o CUOI nhip, sau khi ca 16 nen 15m
+                    // cua cay nen 4H do da chay xong. Trong 16 nen ay gia da lia qua phan tren cua
+                    // vung va lam XAM cac OF 15m nam o do. Den luc (D5) hoi thi dung cai khoanh
+                    // khac tap rong nhat cua ca qua trinh — roi chot chet vinh vien tai chinh do.
+                    // Vai nen sau gia tao OF 15m moi ngay trong vung, nhung cua da dong.
+            array.push(hzLive, alive)
     // Buoc 2 — han ngach, to mau, keo dai mep phai.
     array.clear(hzRank)
     // TOI UU: chi hien thi => chi can chay o nen cuoi (xem ghi chu o khoi A3).
@@ -2295,7 +2404,9 @@ if ofDbgList and barstate.islast
         if pick == -1
             break
         array.set(usedL, pick, true)
-        [tz, bz, lz] = marginZone(array.get(ofZone, pick))
+        float tz = array.get(ofTop, pick)
+        float bz = array.get(ofBot, pick)
+        int lz = array.get(ofLft, pick)
         bool blz = array.get(ofBull, pick)
         bool mtz = array.get(ofMit , pick)
         // Anh chup lay TRUOC khoi (B) nen vung VUA SINH tren chinh nen nay chua co trong do
